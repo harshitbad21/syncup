@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Design Tokens ─────────────────────────────────────────── */
+:root {
+  /* Backgrounds */
+  --bg:          #0a0a0a;   /* page background */
+  --surface:     #141414;   /* cards, drawers */
+  --input-bg:    #111111;   /* inputs */
+
+  /* Borders */
+  --border:      #1e1e1e;
+
+  /* Text */
+  --text-primary: #f0f0f0;
+  --text-muted:   #888888;
+
+  /* Brand */
+  --accent:      #2563EB;
+
+  /* Fonts */
+  --font-body:    var(--font-geist-sans), system-ui, sans-serif;
+  --font-heading: var(--font-syne), system-ui, sans-serif;
+}
+
+/* ─── Base Reset ────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── Mobile-first App Shell ─────────────────────────────────
+   The entire app lives in a 430 px column centred on desktop.
+   The area outside that column stays dark (#0a0a0a) always.
+──────────────────────────────────────────────────────────────── */
+.app-shell {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  position: relative;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+/* ─── Typography helpers ──────────────────────────────────── */
+.font-heading { font-family: var(--font-heading); }
+.font-body    { font-family: var(--font-body); }
+
+.label-upper {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ─── Scrollbars (hidden but scrollable) ─────────────────── */
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ─── Smooth transitions ─────────────────────────────────── */
+button, a { transition: all 0.15s ease; }
