@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Syne } from "next/font/google";
+import ThemeProvider from "./components/ThemeProvider";
 import "./globals.css";
 
-// Geist Sans — loaded from the local variable font files that Next.js ships  
+// Geist Sans — loaded from the local variable font files that Next.js ships
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
   variable: "--font-geist-sans",
@@ -35,9 +36,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${syne.variable} antialiased`}>
-        {children}
+        {/* 
+          attribute="data-theme" → next-themes writes data-theme="dark"|"light" on <html>
+          Our CSS [data-theme="light"] selector uses this to swap all CSS variables.
+          suppressHydrationWarning on <html> prevents React hydration mismatch 
+          warnings (next-themes sets the attribute client-side before paint).
+        */}
+        <ThemeProvider attribute="data-theme" defaultTheme="dark" enableSystem={false}>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

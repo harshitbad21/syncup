@@ -2,26 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Design Tokens ─────────────────────────────────────────── */
+/* ─── Dark Theme (Default) ────────────────────────────────── */
 :root {
-  /* Backgrounds */
-  --bg:          #0a0a0a;   /* page background */
-  --surface:     #141414;   /* cards, drawers */
-  --input-bg:    #111111;   /* inputs */
-
-  /* Borders */
-  --border:      #1e1e1e;
-
-  /* Text */
+  --bg:           #0a0a0a;
+  --surface:      #141414;
+  --border:       #1e1e1e;
   --text-primary: #f0f0f0;
   --text-muted:   #888888;
+  --accent:       #2563EB;
+  --input-bg:     #111111;
 
-  /* Brand */
-  --accent:      #2563EB;
+  /* Map-specific */
+  --map-bg:       #0f0f0f;
+  --map-grid:     rgba(30, 30, 30, 0.6);
 
   /* Fonts */
   --font-body:    var(--font-geist-sans), system-ui, sans-serif;
   --font-heading: var(--font-syne), system-ui, sans-serif;
+}
+
+/* ─── Light Theme ─────────────────────────────────────────── */
+[data-theme="light"] {
+  --bg:           #ffffff;
+  --surface:      #f5f5f5;
+  --border:       #e5e5e5;
+  --text-primary: #0a0a0a;
+  --text-muted:   #666666;
+  --accent:       #2563EB;
+  --input-bg:     #f9f9f9;
+
+  /* Map-specific */
+  --map-bg:       #f0f0f0;
+  --map-grid:     rgba(180, 180, 180, 0.5);
 }
 
 /* ─── Base Reset ────────────────────────────────────────────── */
@@ -45,11 +57,13 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: hidden;
+  /* Smooth theme transition */
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 /* ─── Mobile-first App Shell ─────────────────────────────────
    The entire app lives in a 430 px column centred on desktop.
-   The area outside that column stays dark (#0a0a0a) always.
+   The area outside that column stays var(--bg) always.
 ──────────────────────────────────────────────────────────────── */
 .app-shell {
   width: 100%;
@@ -58,6 +72,7 @@ body {
   position: relative;
   background: var(--bg);
   flex-shrink: 0;
+  transition: background 0.2s ease;
 }
 
 /* ─── Typography helpers ──────────────────────────────────── */
@@ -76,5 +91,8 @@ body {
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* ─── Smooth transitions ─────────────────────────────────── */
+/* ─── Smooth transitions for interactive elements ─────────── */
 button, a { transition: all 0.15s ease; }
+
+/* ─── Input placeholder colour ───────────────────────────── */
+::placeholder { color: var(--text-muted); opacity: 0.7; }
