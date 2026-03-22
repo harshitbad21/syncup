@@ -1,19 +1,74 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "../lib/supabase";
 
 export default function LoginPage() {
-  const [phone, setPhone]     = useState("");
-  const [sent, setSent]       = useState(false);
-  const [loading, setLoading] = useState(false);
+  const router   = useRouter();
+  const supabase = createClient();
+  const otpRef   = useRef<HTMLInputElement>(null);
 
-  function handleSend() {
-    if (phone.length < 10) return;
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setSent(true);
-    }, 1200);
+  const [email,     setEmail]     = useState("");
+  const [otp,       setOtp]       = useState("");
+  const [codeSent,  setCodeSent]  = useState(false);
+  const [sending,   setSending]   = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [error,     setError]     = useState<string | null>(null);
+
+  /* ── Step 1: send OTP ──────────────────────────────────── */
+  async function handleSendOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email.trim() || sending) return;
+    setSending(true);
+    setError(null);
+
+    const { error: err } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: true,
+      },
+    });
+
+    setSending(false);
+    if (err) {
+      setError(err.message);
+    } else {
+      setCodeSent(true);
+      // Auto-focus the OTP input after a brief moment for the animation to settle
+      setTimeout(() => otpRef.current?.focus(), 120);
+    }
+  }
+
+  /* ── Step 2: verify OTP ────────────────────────────────── */
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (otp.length !== 6 || verifying) return;
+    setVerifying(true);
+    setError(null);
+
+    // verifyOtp with type: 'email' is correct for Supabase email OTP
+    const { error: err } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: otp.trim(),
+      type: "email",
+    });
+
+    setVerifying(false);
+    if (err) {
+      setError(err.message);
+      setOtp(""); // clear so user can retry
+      setTimeout(() => otpRef.current?.focus(), 60);
+    } else {
+      router.replace("/");
+    }
+  }
+
+  /* ── Resend helper ─────────────────────────────────────── */
+  function handleResend() {
+    setCodeSent(false);
+    setOtp("");
+    setError(null);
   }
 
   return (
@@ -28,8 +83,8 @@ export default function LoginPage() {
         padding: "32px 24px",
       }}
     >
-      {/* Logo / wordmark */}
-      <div style={{ textAlign: "center", marginBottom: "40px" }}>
+      {/* ── Logo ──────────────────────────────────────────── */}
+      <div style={{ textAlign: "center", marginBottom: "36px" }}>
         <div style={{ fontSize: "40px", marginBottom: "10px" }}>🌐</div>
         <h1
           style={{
@@ -47,7 +102,7 @@ export default function LoginPage() {
         </p>
       </div>
 
-      {/* Card */}
+      {/* ── Card ──────────────────────────────────────────── */}
       <div
         style={{
           width: "100%",
@@ -58,108 +113,251 @@ export default function LoginPage() {
           display: "flex",
           flexDirection: "column",
           gap: "20px",
+          transition: "all 0.2s ease",
         }}
       >
-        <div>
-          <p className="label-upper" style={{ marginBottom: "10px" }}>
-            Phone Number
-          </p>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              background: "var(--input-bg)",
-              border: "1px solid var(--border)",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            {/* Country prefix */}
-            <span
-              style={{
-                padding: "14px 14px",
-                borderRight: "1px solid var(--border)",
-                color: "var(--text-muted)",
-                fontSize: "14px",
-                whiteSpace: "nowrap",
-              }}
-            >
-              🇮🇳 +91
-            </span>
-            <input
-              id="phone-input"
-              type="tel"
-              maxLength={10}
-              placeholder="98765 43210"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/, ""))}
-              style={{
-                flex: 1,
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                padding: "14px 14px",
-                color: "var(--text-primary)",
-                fontSize: "16px",
-                fontFamily: "var(--font-body)",
-                letterSpacing: "0.05em",
-              }}
-            />
-          </div>
-        </div>
+        {/* ── Email section (always visible) ───────────────── */}
+        <form onSubmit={codeSent ? handleVerifyOtp : handleSendOtp}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
-        {!sent ? (
-          <button
-            id="send-otp-btn"
-            onClick={handleSend}
-            disabled={loading || phone.length < 10}
-            style={{
-              width: "100%",
-              padding: "15px",
-              background: phone.length >= 10 ? "var(--accent)" : "var(--surface)",
-              color: phone.length >= 10 ? "#fff" : "var(--text-muted)",
-              border: "1px solid",
-              borderColor: phone.length >= 10 ? "var(--accent)" : "var(--border)",
-              borderRadius: "12px",
-              fontSize: "15px",
-              fontWeight: 700,
-              fontFamily: "var(--font-heading)",
-              cursor: phone.length >= 10 ? "pointer" : "not-allowed",
-              letterSpacing: "0.03em",
-              opacity: loading ? 0.7 : 1,
-              transition: "all 0.2s ease",
-            }}
-          >
-            {loading ? "Sending…" : "Send OTP"}
-          </button>
-        ) : (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "12px",
-              background: "rgba(37,99,235,0.1)",
-              border: "1px solid var(--accent)",
-              borderRadius: "12px",
-              color: "var(--accent)",
-              fontSize: "13px",
-              fontWeight: 500,
-            }}
-          >
-            ✅ OTP sent to +91 {phone}
-          </div>
-        )}
+            {/* Email field */}
+            <div>
+              <p className="label-upper" style={{ marginBottom: "10px" }}>
+                Email Address
+              </p>
+              <input
+                id="email-input"
+                type="email"
+                required
+                autoFocus={!codeSent}
+                placeholder="you@example.com"
+                value={email}
+                disabled={codeSent}
+                onChange={(e) => setEmail(e.target.value)}
+                style={{
+                  width: "100%",
+                  background: codeSent ? "var(--bg)" : "var(--input-bg)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "12px",
+                  padding: "14px 16px",
+                  color: codeSent ? "var(--text-muted)" : "var(--text-primary)",
+                  fontSize: "15px",
+                  fontFamily: "var(--font-body)",
+                  outline: "none",
+                  cursor: codeSent ? "default" : "text",
+                  transition: "all 0.2s ease",
+                }}
+                onFocus={(e) => {
+                  if (!codeSent) e.target.style.borderColor = "var(--accent)";
+                }}
+                onBlur={(e) => (e.target.style.borderColor = "var(--border)")}
+              />
+            </div>
 
-        <p
-          style={{
-            textAlign: "center",
-            color: "var(--text-muted)",
-            fontSize: "11px",
-            lineHeight: 1.5,
-          }}
-        >
-          By continuing you agree to our Terms of Service &amp; Privacy Policy.
-        </p>
+            {/* Send OTP button — transforms to confirmation when sent */}
+            {!codeSent ? (
+              <button
+                type="submit"
+                disabled={sending || !email.trim()}
+                style={primaryBtnStyle(sending || !email.trim())}
+              >
+                {sending ? <><Spinner /> Sending…</> : "Send OTP →"}
+              </button>
+            ) : (
+              /* ── Sent confirmation badge ─────────────────── */
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  background: "rgba(37,99,235,0.08)",
+                  border: "1px solid var(--accent)",
+                  borderRadius: "12px",
+                  padding: "12px 16px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <span style={{ fontSize: "18px" }}>📬</span>
+                  <div>
+                    <p style={{ color: "var(--accent)", fontSize: "13px", fontWeight: 600, lineHeight: 1.2 }}>
+                      Code sent! Check your email
+                    </p>
+                    <p style={{ color: "var(--text-muted)", fontSize: "11px", marginTop: "2px" }}>
+                      Didn&apos;t get it?{" "}
+                      <button
+                        type="button"
+                        onClick={handleResend}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "var(--accent)",
+                          fontSize: "11px",
+                          cursor: "pointer",
+                          fontFamily: "var(--font-body)",
+                          padding: 0,
+                          textDecoration: "underline",
+                        }}
+                      >
+                        Resend
+                      </button>
+                    </p>
+                  </div>
+                </div>
+                <span style={{ fontSize: "20px" }}>✅</span>
+              </div>
+            )}
+
+            {/* ── OTP input — slides in after code is sent ─── */}
+            {codeSent && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                  animation: "slideIn 0.25s ease",
+                }}
+              >
+                <style>{`
+                  @keyframes slideIn {
+                    from { opacity: 0; transform: translateY(-8px); }
+                    to   { opacity: 1; transform: translateY(0); }
+                  }
+                  @keyframes spin {
+                    to { transform: rotate(360deg); }
+                  }
+                `}</style>
+
+                <div>
+                  <p className="label-upper" style={{ marginBottom: "10px" }}>
+                    6-Digit Code
+                  </p>
+                  <input
+                    ref={otpRef}
+                    id="otp-input"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    placeholder="• • • • • •"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                    style={{
+                      width: "100%",
+                      background: "var(--input-bg)",
+                      border: "1.5px solid var(--border)",
+                      borderRadius: "14px",
+                      padding: "18px 16px",
+                      color: "var(--text-primary)",
+                      fontSize: "32px",
+                      fontWeight: 700,
+                      fontFamily: "var(--font-body)",
+                      letterSpacing: "0.4em",
+                      textAlign: "center",
+                      outline: "none",
+                      transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = "var(--accent)";
+                      e.target.style.boxShadow   = "0 0 0 3px rgba(37,99,235,0.15)";
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = "var(--border)";
+                      e.target.style.boxShadow   = "none";
+                    }}
+                  />
+                </div>
+
+                {error && <ErrorBanner message={error} />}
+
+                <button
+                  type="submit"
+                  disabled={verifying || otp.length !== 6}
+                  style={primaryBtnStyle(verifying || otp.length !== 6)}
+                >
+                  {verifying ? <><Spinner /> Verifying…</> : "Verify & Sign In ✓"}
+                </button>
+              </div>
+            )}
+
+            {/* Error shown at top level if code not yet sent */}
+            {!codeSent && error && <ErrorBanner message={error} />}
+
+            {!codeSent && (
+              <p
+                style={{
+                  textAlign: "center",
+                  color: "var(--text-muted)",
+                  fontSize: "11px",
+                  lineHeight: 1.6,
+                }}
+              >
+                We&apos;ll email you a 6-digit code. No password needed.
+              </p>
+            )}
+          </div>
+        </form>
       </div>
     </div>
   );
+}
+
+/* ── Helper components ────────────────────────────────────────── */
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <div
+      style={{
+        background: "rgba(220,38,38,0.08)",
+        border: "1px solid #dc2626",
+        borderRadius: "10px",
+        padding: "10px 14px",
+        color: "#fca5a5",
+        fontSize: "12px",
+        display: "flex",
+        gap: "8px",
+        alignItems: "flex-start",
+      }}
+    >
+      <span>⚠️</span>
+      <span>{message}</span>
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        width: "15px",
+        height: "15px",
+        border: "2px solid rgba(255,255,255,0.35)",
+        borderTopColor: "#fff",
+        borderRadius: "50%",
+        animation: "spin 0.7s linear infinite",
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+function primaryBtnStyle(disabled: boolean): React.CSSProperties {
+  return {
+    width: "100%",
+    padding: "15px",
+    background: disabled ? "var(--surface)" : "var(--accent)",
+    color: disabled ? "var(--text-muted)" : "#fff",
+    border: "1px solid",
+    borderColor: disabled ? "var(--border)" : "var(--accent)",
+    borderRadius: "12px",
+    fontSize: "15px",
+    fontWeight: 700,
+    fontFamily: "var(--font-heading)",
+    cursor: disabled ? "not-allowed" : "pointer",
+    letterSpacing: "0.02em",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "8px",
+    transition: "all 0.2s ease",
+  };
 }

@@ -4,40 +4,42 @@
 
 /* ─── Dark Theme (Default) ────────────────────────────────── */
 :root {
-  --bg:           #0a0a0a;
-  --surface:      #141414;
-  --border:       #1e1e1e;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --border: #1e1e1e;
   --text-primary: #f0f0f0;
-  --text-muted:   #888888;
-  --accent:       #2563EB;
-  --input-bg:     #111111;
+  --text-muted: #888888;
+  --accent: #2563EB;
+  --input-bg: #111111;
 
   /* Map-specific */
-  --map-bg:       #0f0f0f;
-  --map-grid:     rgba(30, 30, 30, 0.6);
+  --map-bg: #0f0f0f;
+  --map-grid: rgba(30, 30, 30, 0.6);
 
   /* Fonts */
-  --font-body:    var(--font-geist-sans), system-ui, sans-serif;
+  --font-body: var(--font-geist-sans), system-ui, sans-serif;
   --font-heading: var(--font-syne), system-ui, sans-serif;
 }
 
 /* ─── Light Theme ─────────────────────────────────────────── */
 [data-theme="light"] {
-  --bg:           #ffffff;
-  --surface:      #f5f5f5;
-  --border:       #e5e5e5;
+  --bg: #ffffff;
+  --surface: #f5f5f5;
+  --border: #e5e5e5;
   --text-primary: #0a0a0a;
-  --text-muted:   #666666;
-  --accent:       #2563EB;
-  --input-bg:     #f9f9f9;
+  --text-muted: #666666;
+  --accent: #2563EB;
+  --input-bg: #f9f9f9;
 
   /* Map-specific */
-  --map-bg:       #f0f0f0;
-  --map-grid:     rgba(180, 180, 180, 0.5);
+  --map-bg: #f0f0f0;
+  --map-grid: rgba(180, 180, 180, 0.5);
 }
 
 /* ─── Base Reset ────────────────────────────────────────────── */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -76,8 +78,13 @@ body {
 }
 
 /* ─── Typography helpers ──────────────────────────────────── */
-.font-heading { font-family: var(--font-heading); }
-.font-body    { font-family: var(--font-body); }
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
 
 .label-upper {
   font-size: 10px;
@@ -88,11 +95,23 @@ body {
 }
 
 /* ─── Scrollbars (hidden but scrollable) ─────────────────── */
-.hide-scrollbar::-webkit-scrollbar { display: none; }
-.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
 /* ─── Smooth transitions for interactive elements ─────────── */
-button, a { transition: all 0.15s ease; }
+button,
+a {
+  transition: all 0.15s ease;
+}
 
 /* ─── Input placeholder colour ───────────────────────────── */
-::placeholder { color: var(--text-muted); opacity: 0.7; }
+::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import BottomNav from "./components/BottomNav";
+import ProtectedPage from "./components/ProtectedPage";
 
 /* ─── Sample data ─────────────────────────────────────────── */
 const pins = [
@@ -42,6 +43,7 @@ export default function MapPage() {
   const pinStyles = resolvedTheme === "light" ? lightPins : darkPins;
 
   return (
+    <ProtectedPage>
     <div className="app-shell" style={{ display: "flex", flexDirection: "column", overflowY: "auto" }}>
 
       {/* ── Map area ──────────────────────────────────────── */}
@@ -259,5 +261,6 @@ export default function MapPage() {
 
       <BottomNav />
     </div>
+    </ProtectedPage>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import BottomNav from "../components/BottomNav";
+import ProtectedPage from "../components/ProtectedPage";
 
 /* ─── Data ────────────────────────────────────────────────── */
 const modes = [
@@ -37,6 +38,7 @@ export default function PostPage() {
   const [note, setNote]           = useState("");
 
   return (
+    <ProtectedPage>
     <div className="app-shell" style={{ overflowY: "auto", paddingBottom: "100px" }}>
       <div style={{ padding: "28px 20px 0" }}>
         {/* Header */}
@@ -222,5 +224,6 @@ export default function PostPage() {
 
       <BottomNav />
     </div>
+    </ProtectedPage>
   );
 }
