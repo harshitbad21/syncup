@@ -6,6 +6,7 @@ import BottomNav from "../components/BottomNav";
 import ProtectedPage from "../components/ProtectedPage";
 import { useAuth } from "../lib/auth-context";
 import { createClient } from "../lib/supabase";
+import { createBrowserClient } from "@supabase/ssr";
 
 /* ─── Types ───────────────────────────────────────────────── */
 interface Activity {
@@ -86,15 +87,37 @@ export default function PlansPage() {
     );
 
     // Fire-and-forget update in the background
-    const supabase = createClient();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("activities") as any)
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
+
+    // Log session/user so we can confirm auth is attached to this request.
+    // Avoid logging tokens; just confirm presence + user id.
+    const { data: sessionData } = await supabase.auth.getSession();
+    console.log("[SyncUp] Cancel session check", {
+      authContextUserId: user?.id ?? null,
+      sessionPresent: !!sessionData.session,
+      sessionUserId: sessionData.session?.user?.id ?? null,
+      sessionExpiresAt: sessionData.session?.expires_at ?? null,
+    });
+
+    const { error } = await supabase
+      .from("activities")
       .update({ is_active: false })
       .eq("id", id);
 
     if (error) {
       // Roll back the optimistic update if Supabase rejected it
-      console.error("[SyncUp] Cancel failed:", error.message);
+      console.error("[SyncUp] Cancel failed", {
+        message: error.message,
+        code: (error as any).code ?? null,
+        details: (error as any).details ?? null,
+        hint: (error as any).hint ?? null,
+        status: (error as any).status ?? null,
+        // Useful for debugging mismatched error shapes between client versions.
+        raw: error,
+      });
       setPlans((prev) =>
         prev.map((p) => (p.id === id ? { ...p, is_active: true } : p))
       );
