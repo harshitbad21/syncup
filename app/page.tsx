@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useTheme } from "next-themes";
 import BottomNav from "./components/BottomNav";
 import ProtectedPage from "./components/ProtectedPage";
-import { createClient } from "./lib/supabase";
+import { supabase } from "@/app/lib/supabase";
 import { useAuth } from "./lib/auth-context";
 
 /* ─── Types ───────────────────────────────────────────────── */
@@ -12,6 +12,8 @@ interface Activity {
   id: string;
   host_id: string;
   host_name: string;
+  status: string | null;
+  datetime: string;
   mode: string;
   activity_type: string;
   title: string;
@@ -89,10 +91,12 @@ export default function MapPage() {
   const [activities,   setActivities]   = useState<Activity[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [searchText,   setSearchText]   = useState("");
+  const [requestingId, setRequestingId] = useState<string | null>(null);
+  const [requestedIds, setRequestedIds] = useState<Record<string, true>>({});
+  const [requestErrors, setRequestErrors] = useState<Record<string, string>>({});
 
   /* ── Fetch live activities ──────────────────────────────── */
   useEffect(() => {
-    const supabase = createClient();
     let cancelled = false;
 
     const fetchMapData = async () => {
@@ -100,6 +104,7 @@ export default function MapPage() {
       console.log("[SyncUp] Starting map fetch...");
 
       const nowIso = new Date().toISOString();
+      const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
       // Step 1: fetch activities normally (no join)
       const {
@@ -109,6 +114,8 @@ export default function MapPage() {
         .from("activities")
         .select("*")
         .eq("is_active", true)
+        .or("status.is.null,status.not.in.(completed,cancelled)")
+        .gt("datetime", cutoffIso)
         .gt("expires_at", nowIso)
         .order("scheduled_at")
         .limit(30);
@@ -172,6 +179,97 @@ export default function MapPage() {
       cancelled = true;
     };
   }, []);
+
+  /* ── Preload pending join requests for current user ─────── */
+  useEffect(() => {
+    if (!user || activities.length === 0) {
+      setRequestedIds({});
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchPendingRequests = async () => {
+      const activityIds = activities.map((a) => a.id);
+
+      const { data, error } = await supabase
+        .from("join_requests")
+        .select("activity_id")
+        .eq("requester_id", user.id)
+        .eq("status", "pending")
+        .in("activity_id", activityIds);
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error("[SyncUp] Pending request fetch failed", {
+          message: error.message,
+          code: (error as any).code ?? null,
+          details: (error as any).details ?? null,
+          hint: (error as any).hint ?? null,
+          status: (error as any).status ?? null,
+          raw: error,
+        });
+        return;
+      }
+
+      const nextRequestedIds = Object.fromEntries(
+        (data ?? []).map((row: { activity_id: string }) => [row.activity_id, true as const])
+      );
+      setRequestedIds(nextRequestedIds);
+    };
+
+    fetchPendingRequests();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activities]);
+
+  async function handleRequestToJoin(activityId: string) {
+    if (!user || requestingId === activityId || requestedIds[activityId]) return;
+
+    setRequestingId(activityId);
+    setRequestErrors((prev) => {
+      const next = { ...prev };
+      delete next[activityId];
+      return next;
+    });
+
+    try {
+      const { error } = await supabase
+        .from("join_requests")
+        .insert({
+          activity_id: activityId,
+          requester_id: user.id,
+          status: "pending",
+          created_at: new Date().toISOString(),
+        });
+
+      if (error) {
+        console.error("[SyncUp] Request to join failed", {
+          message: error.message,
+          code: (error as any).code ?? null,
+          details: (error as any).details ?? null,
+          hint: (error as any).hint ?? null,
+          status: (error as any).status ?? null,
+          raw: error,
+        });
+        setRequestErrors((prev) => ({
+          ...prev,
+          [activityId]: error.message,
+        }));
+        return;
+      }
+
+      setRequestedIds((prev) => ({
+        ...prev,
+        [activityId]: true,
+      }));
+    } finally {
+      setRequestingId((curr) => (curr === activityId ? null : curr));
+    }
+  }
 
   /* ── Client-side filtering ──────────────────────────────── */
   const filtered = useMemo(() => {
@@ -516,22 +614,43 @@ export default function MapPage() {
                         ✦ Your activity
                       </div>
                     ) : (
-                      <button
-                        style={{
-                          background: "var(--accent)",
-                          color: "#fff",
-                          border: "none",
-                          borderRadius: "10px",
-                          padding: "8px",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          fontFamily: "var(--font-body)",
-                          letterSpacing: "0.02em",
-                        }}
-                      >
-                        Request to Join
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleRequestToJoin(a.id)}
+                          disabled={requestingId === a.id || !!requestedIds[a.id]}
+                          style={{
+                            background: requestedIds[a.id] ? "var(--input-bg)" : "var(--accent)",
+                            color: requestedIds[a.id] ? "var(--text-muted)" : "#fff",
+                            border: requestedIds[a.id] ? "1px solid var(--border)" : "none",
+                            borderRadius: "10px",
+                            padding: "8px",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor:
+                              requestingId === a.id || !!requestedIds[a.id]
+                                ? "not-allowed"
+                                : "pointer",
+                            fontFamily: "var(--font-body)",
+                            letterSpacing: "0.02em",
+                            opacity: requestingId === a.id ? 0.8 : 1,
+                          }}
+                        >
+                          {requestingId === a.id ? (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                              <MiniSpinner /> Sending...
+                            </span>
+                          ) : requestedIds[a.id] ? (
+                            "Request Sent"
+                          ) : (
+                            "Request to Join"
+                          )}
+                        </button>
+                        {requestErrors[a.id] && (
+                          <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "4px" }}>
+                            {requestErrors[a.id]}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 );

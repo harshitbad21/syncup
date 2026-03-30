@@ -48,7 +48,7 @@ export default function LoginPage() {
     setError(null);
 
     // verifyOtp with type: 'email' is correct for Supabase email OTP
-    const { error: err } = await supabase.auth.verifyOtp({
+    const { data, error: err } = await supabase.auth.verifyOtp({
       email: email.trim(),
       token: otp.trim(),
       type: "email",
@@ -60,6 +60,19 @@ export default function LoginPage() {
       setOtp(""); // clear so user can retry
       setTimeout(() => otpRef.current?.focus(), 60);
     } else {
+      // Ensure the returned session is persisted (cookie storage) immediately.
+      // This prevents the user from appearing logged-in only in-memory.
+      const session = data?.session;
+      if (session) {
+        const { error: setSessionError } = await supabase.auth.setSession(session);
+        if (setSessionError) {
+          console.error("[SyncUp] setSession failed after verifyOtp", setSessionError);
+          setError(setSessionError.message);
+          setOtp("");
+          setTimeout(() => otpRef.current?.focus(), 60);
+          return;
+        }
+      }
       router.replace("/");
     }
   }

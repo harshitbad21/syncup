@@ -1,27 +1,20 @@
-import { createClient as _createSupabaseClient } from "@supabase/supabase-js";
+"use client";
+
+import { createBrowserClient } from "@supabase/ssr";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+let _client: ReturnType<typeof createBrowserClient> | null = null;
 
 /**
- * Singleton browser Supabase client.
- *
- * Why singleton?
- *   Supabase attaches auth state listeners to the client instance.
- *   If you create a new client on every render, you get N duplicate
- *   listeners and subtle stale-session bugs.
- *
- * Why @supabase/supabase-js instead of @supabase/ssr?
- *   @supabase/ssr pulls in Node.js cookie utilities that webpack cannot
- *   resolve in the browser bundle → "__webpack_modules__[moduleId] is not
- *   a function". For client-only auth (which is all we need here) the
- *   base package is correct and stable.
+ * Shared browser singleton.
+ * `createBrowserClient` persists auth state via cookies in the browser.
  */
-let _client: ReturnType<typeof _createSupabaseClient> | null = null;
-
 export function createClient() {
-  if (!_client) {
-    _client = _createSupabaseClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-  }
+  if (!_client) _client = createBrowserClient(supabaseUrl, supabaseAnonKey);
   return _client;
 }
+
+// Convenience named export so callers can do `import { supabase } ...`.
+export const supabase = createClient();

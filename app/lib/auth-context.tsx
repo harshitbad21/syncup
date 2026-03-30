@@ -8,6 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "./supabase";
 
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser]       = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const pathname              = usePathname();
 
   const handleSession = useCallback((s: Session | null) => {
     setSession(s);
@@ -54,6 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => listener.subscription.unsubscribe();
   }, [handleSession]);
+
+  // Refresh session on client-side route transitions so auth state stays in sync
+  // even when cookies are updated by other requests.
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data }) => {
+      handleSession(data.session);
+    });
+  }, [pathname, handleSession]);
 
   return (
     <AuthContext.Provider value={{ session, user, loading }}>

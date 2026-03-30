@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import BottomNav from "../components/BottomNav";
 import ProtectedPage from "../components/ProtectedPage";
 import { useAuth } from "../lib/auth-context";
-import { createClient } from "../lib/supabase";
-import { createBrowserClient } from "@supabase/ssr";
+import { supabase } from "../lib/supabase";
 
 /* ─── Types ───────────────────────────────────────────────── */
 interface Activity {
   id: string;
+  status: string | null;
+  datetime: string;
   mode: string;
   activity_type: string;
   title: string;
@@ -65,12 +66,14 @@ export default function PlansPage() {
 
   useEffect(() => {
     if (!user) return;
-    const supabase = createClient();
+    const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
     supabase
       .from("activities")
-      .select("id,mode,activity_type,title,description,location_name,scheduled_at,expires_at,max_participants,is_active")
+      .select("id,status,datetime,mode,activity_type,title,description,location_name,scheduled_at,expires_at,max_participants,is_active")
       .eq("host_id", user.id)
+      .or("status.is.null,status.not.in.(completed,cancelled)")
+      .gt("datetime", cutoffIso)
       .order("scheduled_at", { ascending: false })
       .limit(50)
       .then(({ data, error }) => {
@@ -80,47 +83,50 @@ export default function PlansPage() {
   }, [user]);
 
   async function handleDeactivate(id: string) {
-    // Optimistic update — remove from the active list immediately
-    // so the UI responds instantly regardless of Supabase latency or RLS
-    setPlans((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, is_active: false } : p))
-    );
+    if (!user || deleting === id) return;
 
-    // Fire-and-forget update in the background
-    const supabase = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    setDeleting(id);
 
-    // Log session/user so we can confirm auth is attached to this request.
-    // Avoid logging tokens; just confirm presence + user id.
-    const { data: sessionData } = await supabase.auth.getSession();
-    console.log("[SyncUp] Cancel session check", {
-      authContextUserId: user?.id ?? null,
-      sessionPresent: !!sessionData.session,
-      sessionUserId: sessionData.session?.user?.id ?? null,
-      sessionExpiresAt: sessionData.session?.expires_at ?? null,
-    });
-
-    const { error } = await supabase
-      .from("activities")
-      .update({ is_active: false })
-      .eq("id", id);
-
-    if (error) {
-      // Roll back the optimistic update if Supabase rejected it
-      console.error("[SyncUp] Cancel failed", {
-        message: error.message,
-        code: (error as any).code ?? null,
-        details: (error as any).details ?? null,
-        hint: (error as any).hint ?? null,
-        status: (error as any).status ?? null,
-        // Useful for debugging mismatched error shapes between client versions.
-        raw: error,
-      });
+    try {
+      // Optimistic update — remove from the active list immediately
+      // so the UI responds instantly regardless of Supabase latency or RLS
       setPlans((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, is_active: true } : p))
+        prev.map((p) => (p.id === id ? { ...p, is_active: false } : p))
       );
+
+      // Log session/user so we can confirm auth is attached to this request.
+      // Avoid logging tokens; just confirm presence + user id.
+      const { data: sessionData } = await supabase.auth.getSession();
+      console.log("[SyncUp] Cancel session check", {
+        authContextUserId: user?.id ?? null,
+        sessionPresent: !!sessionData.session,
+        sessionUserId: sessionData.session?.user?.id ?? null,
+        sessionExpiresAt: sessionData.session?.expires_at ?? null,
+      });
+
+      const { error } = await supabase
+        .from("activities")
+        .update({ is_active: false })
+        .eq("id", id)
+        .eq("host_id", user.id);
+
+      if (error) {
+        // Roll back the optimistic update if Supabase rejected it
+        console.error("[SyncUp] Cancel failed", {
+          message: error.message,
+          code: (error as any).code ?? null,
+          details: (error as any).details ?? null,
+          hint: (error as any).hint ?? null,
+          status: (error as any).status ?? null,
+          // Useful for debugging mismatched error shapes between client versions.
+          raw: error,
+        });
+        setPlans((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, is_active: true } : p))
+        );
+      }
+    } finally {
+      setDeleting((curr) => (curr === id ? null : curr));
     }
   }
 
