@@ -76,7 +76,7 @@ export default function PlansPage() {
       .gt("datetime", cutoffIso)
       .order("scheduled_at", { ascending: false })
       .limit(50)
-      .then(({ data, error }) => {
+      .then(({ data, error }: { data: Activity[] | null; error: unknown }) => {
         if (!error && data) setPlans(data as Activity[]);
         setLoading(false);
       });

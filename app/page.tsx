@@ -137,7 +137,7 @@ export default function MapPage() {
       const activities = (activitiesData ?? []) as Omit<Activity, "host_name">[];
 
       // Step 2: fetch host names
-      const hostIds = [...new Set(activities.map((a) => a.host_id).filter(Boolean))];
+      const hostIds = Array.from(new Set(activities.map((a) => a.host_id).filter(Boolean)));
       let profiles: Array<{ id: string; name: string }> = [];
 
       if (hostIds.length > 0) {
