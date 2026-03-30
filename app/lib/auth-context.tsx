@@ -41,14 +41,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = createClient();
 
     // 1️⃣  Read the current session immediately (works across page reloads)
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
       handleSession(data.session);
       setLoading(false);
     });
 
     // 2️⃣  Keep state in sync whenever auth changes (login, logout, token refresh)
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
+      (_event: string, newSession: Session | null) => {
         handleSession(newSession);
         setLoading(false);
       }
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // even when cookies are updated by other requests.
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
       handleSession(data.session);
     });
   }, [pathname, handleSession]);
