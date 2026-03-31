@@ -10,8 +10,6 @@ import { supabase } from "../lib/supabase";
 /* ─── Types ───────────────────────────────────────────────── */
 interface Activity {
   id: string;
-  status: string | null;
-  datetime: string;
   mode: string;
   activity_type: string;
   title: string;
@@ -70,10 +68,10 @@ export default function PlansPage() {
 
     supabase
       .from("activities")
-      .select("id,status,datetime,mode,activity_type,title,description,location_name,scheduled_at,expires_at,max_participants,is_active")
+      .select("id,mode,activity_type,title,description,location_name,scheduled_at,expires_at,max_participants,is_active")
       .eq("host_id", user.id)
-      .or("status.is.null,status.not.in.(completed,cancelled)")
-      .gt("datetime", cutoffIso)
+      .eq("is_active", true)
+      .gt("scheduled_at", cutoffIso)
       .order("scheduled_at", { ascending: false })
       .limit(50)
       .then(({ data, error }: { data: Activity[] | null; error: unknown }) => {

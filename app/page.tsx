@@ -12,8 +12,6 @@ interface Activity {
   id: string;
   host_id: string;
   host_name: string;
-  status: string | null;
-  datetime: string;
   mode: string;
   activity_type: string;
   title: string;
@@ -23,6 +21,7 @@ interface Activity {
   scheduled_at: string;
   expires_at: string;
   max_participants: number;
+  is_active: boolean;
 }
 
 /* ─── Static lookup maps ──────────────────────────────────── */
@@ -114,8 +113,7 @@ export default function MapPage() {
         .from("activities")
         .select("*")
         .eq("is_active", true)
-        .or("status.is.null,status.not.in.(completed,cancelled)")
-        .gt("datetime", cutoffIso)
+        .gt("scheduled_at", cutoffIso)
         .gt("expires_at", nowIso)
         .order("scheduled_at")
         .limit(30);
