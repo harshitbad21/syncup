@@ -62,7 +62,7 @@ export async function getPendingJoinRequests(
   const { data, error } = await supabase
     .from("join_requests")
     .select(
-      "id, status, created_at, profiles:requester_id(name, avatar_url, bio), activities!inner(title, host_id)"
+      "id, status, created_at, profiles!join_requests_requester_id_profiles_fkey(name, avatar_url, bio), activities!join_requests_activity_id_activities_fkey!inner(title, host_id)"
     )
     .eq("activities.host_id", userId)
     .eq("status", "pending");
