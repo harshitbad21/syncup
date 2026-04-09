@@ -7,11 +7,40 @@ import { createServerSupabaseClient } from "@/app/lib/supabase";
 export type RequestActionResult = {
   success: boolean;
   error?: string;
+  warning?: string;
+  message?: string;
 };
 
-type JoinRequestStatusRow = {
+const REQUEST_EXPIRY_DAYS = 6;
+
+type JoinRequestForActionRow = {
+  id: string;
   status: string;
+  created_at: string;
+  activity_id: string;
+  activities:
+    | {
+        host_id: string;
+        max_participants: number;
+      }
+    | {
+        host_id: string;
+        max_participants: number;
+      }[]
+    | null;
 };
+
+type ApprovedCountRow = {
+  activity_id: string;
+};
+
+function getSingleRelation<T>(value: T | T[] | null): T | null {
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+
+  return value;
+}
 
 async function updateJoinRequestStatus(
   requestId: string,
@@ -23,12 +52,22 @@ async function updateJoinRequestStatus(
 
   try {
     const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { success: false, error: "You must be signed in to manage requests" };
+    }
 
     const { data: existingRequest, error: fetchError } = await supabase
       .from("join_requests")
-      .select("status")
+      .select(
+        "id, status, created_at, activity_id, activities!join_requests_activity_id_activities_fkey(host_id, max_participants)"
+      )
       .eq("id", requestId)
-      .maybeSingle<JoinRequestStatusRow>();
+      .maybeSingle<JoinRequestForActionRow>();
 
     if (fetchError) {
       return {
@@ -41,8 +80,65 @@ async function updateJoinRequestStatus(
       return { success: false, error: "Join request not found" };
     }
 
+    const activity = getSingleRelation(existingRequest.activities);
+
+    if (!activity) {
+      return { success: false, error: "Request activity not found" };
+    }
+
+    if (activity.host_id !== user.id) {
+      return { success: false, error: "You are not allowed to manage this request" };
+    }
+
     if (existingRequest.status !== "pending") {
       return { success: false, error: "Request already processed" };
+    }
+
+    const requestCreatedAt = new Date(existingRequest.created_at).getTime();
+    const expiryCutoffMs = Date.now() - REQUEST_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+
+    if (!Number.isNaN(requestCreatedAt) && requestCreatedAt < expiryCutoffMs) {
+      const { error: expireError } = await supabase
+        .from("join_requests")
+        .update({ status: "declined" })
+        .eq("id", requestId)
+        .eq("status", "pending");
+
+      if (expireError) {
+        return {
+          success: false,
+          error: `Request expired and could not be auto-declined: ${expireError.message}`,
+        };
+      }
+
+      revalidatePath("/plans");
+
+      return {
+        success: false,
+        error: "Request expired (older than 6 days) and was auto-declined",
+      };
+    }
+
+    let warning: string | undefined;
+
+    if (status === "approved") {
+      const { data: approvedRows, error: approvedError } = await supabase
+        .from("join_requests")
+        .select("activity_id")
+        .eq("activity_id", existingRequest.activity_id)
+        .eq("status", "approved");
+
+      if (approvedError) {
+        return {
+          success: false,
+          error: `Failed to validate activity capacity: ${approvedError.message}`,
+        };
+      }
+
+      const approvedCount = ((approvedRows ?? []) as ApprovedCountRow[]).length;
+      if (approvedCount >= activity.max_participants) {
+        warning = "Activity is already at capacity. Request was accepted anyway.";
+      }
     }
 
     const { data: updatedRequest, error: updateError } = await supabase
@@ -65,8 +161,13 @@ async function updateJoinRequestStatus(
     }
 
     revalidatePath("/plans");
+    revalidatePath("/");
 
-    return { success: true };
+    return {
+      success: true,
+      warning,
+      message: status === "approved" ? "Request accepted" : "Request declined",
+    };
   } catch (error) {
     return {
       success: false,

@@ -1,9 +1,12 @@
 import { createServerSupabaseClient } from "@/app/lib/supabase";
 
+const REQUEST_EXPIRY_DAYS = 6;
+
 type JoinRequestRow = {
   id: string;
   status: string;
   created_at: string;
+  activity_id: string;
   profiles:
     | {
         name: string | null;
@@ -18,14 +21,26 @@ type JoinRequestRow = {
     | null;
   activities:
     | {
+        id: string;
         title: string;
         host_id: string;
+        expires_at: string;
+        is_active: boolean;
+        max_participants: number;
       }
     | {
+        id: string;
         title: string;
         host_id: string;
+        expires_at: string;
+        is_active: boolean;
+        max_participants: number;
       }[]
     | null;
+};
+
+type ApprovedCountRow = {
+  activity_id: string;
 };
 
 export type PendingJoinRequest = {
@@ -38,7 +53,14 @@ export type PendingJoinRequest = {
     bio: string | null;
   };
   activity: {
+    id: string;
     title: string;
+    expires_at: string;
+    is_active: boolean;
+    is_finished: boolean;
+    max_participants: number;
+    approved_requests_count: number;
+    is_full: boolean;
   };
 };
 
@@ -58,26 +80,64 @@ export async function getPendingJoinRequests(
   }
 
   const supabase = await createServerSupabaseClient();
+  const expiryCutoffIso = new Date(
+    Date.now() - REQUEST_EXPIRY_DAYS * 24 * 60 * 60 * 1000
+  ).toISOString();
 
   const { data, error } = await supabase
     .from("join_requests")
     .select(
-      "id, status, created_at, profiles!join_requests_requester_id_profiles_fkey(name, avatar_url, bio), activities!join_requests_activity_id_activities_fkey!inner(title, host_id)"
+      "id, status, created_at, activity_id, profiles!join_requests_requester_id_profiles_fkey(name, avatar_url, bio), activities!join_requests_activity_id_activities_fkey!inner(id, title, host_id, expires_at, is_active, max_participants)"
     )
     .eq("activities.host_id", userId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .gte("created_at", expiryCutoffIso)
+    .order("created_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to fetch pending join requests: ${error.message}`);
   }
 
-  return ((data ?? []) as JoinRequestRow[]).map((request) => {
+  const pendingRequests = (data ?? []) as JoinRequestRow[];
+  const activityIds = Array.from(
+    new Set(pendingRequests.map((request) => request.activity_id).filter(Boolean))
+  );
+
+  let approvedCountByActivity: Record<string, number> = {};
+
+  if (activityIds.length > 0) {
+    const { data: approvedRows, error: approvedError } = await supabase
+      .from("join_requests")
+      .select("activity_id")
+      .eq("status", "approved")
+      .in("activity_id", activityIds);
+
+    if (approvedError) {
+      throw new Error(
+        `Failed to fetch approved request counts: ${approvedError.message}`
+      );
+    }
+
+    approvedCountByActivity = ((approvedRows ?? []) as ApprovedCountRow[]).reduce<
+      Record<string, number>
+    >((acc, row) => {
+      acc[row.activity_id] = (acc[row.activity_id] ?? 0) + 1;
+      return acc;
+    }, {});
+  }
+
+  return pendingRequests.map((request) => {
     const requester = getSingleRelation(request.profiles);
     const activity = getSingleRelation(request.activities);
 
     if (!requester || !activity) {
       throw new Error("Pending join request is missing related profile or activity data.");
     }
+
+    const activityExpiresAtMs = new Date(activity.expires_at).getTime();
+    const isFinished =
+      !activity.is_active ||
+      (!Number.isNaN(activityExpiresAtMs) && activityExpiresAtMs <= Date.now());
 
     return {
       id: request.id,
@@ -89,7 +149,14 @@ export async function getPendingJoinRequests(
         bio: requester.bio,
       },
       activity: {
+        id: activity.id,
         title: activity.title,
+        expires_at: activity.expires_at,
+        is_active: activity.is_active,
+        is_finished: isFinished,
+        max_participants: activity.max_participants,
+        approved_requests_count: approvedCountByActivity[activity.id] ?? 0,
+        is_full: (approvedCountByActivity[activity.id] ?? 0) >= activity.max_participants,
       },
     };
   });

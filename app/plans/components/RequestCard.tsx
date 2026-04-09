@@ -3,23 +3,12 @@
 import Image from "next/image";
 import { useState } from "react";
 
-type RequestCardRequest = {
-  id: string;
-  requester: {
-    name: string | null;
-    avatar_url: string | null;
-    bio: string | null;
-  };
-  activity: {
-    title: string;
-  };
-  created_at: string;
-};
+import type { PendingJoinRequest } from "@/app/lib/queries/join-requests";
 
 type RequestCardProps = {
-  request: RequestCardRequest;
-  onApprove: (requestId: string) => Promise<void> | void;
-  onDecline: (requestId: string) => Promise<void> | void;
+  request: PendingJoinRequest;
+  onApprove: () => Promise<void> | void;
+  onDecline: () => Promise<void> | void;
 };
 
 function formatTimeAgo(createdAt: string): string {
@@ -91,33 +80,40 @@ export default function RequestCard({
 
   const initials = getInitials(request.requester.name);
   const bio = truncateBio(request.requester.bio);
+  const isFinished = request.activity.is_finished;
 
   async function handleApprove() {
-    if (loadingAction) return;
+    if (loadingAction || isFinished) return;
 
     setLoadingAction("approve");
 
     try {
-      await onApprove(request.id);
+      await onApprove();
     } finally {
       setLoadingAction(null);
     }
   }
 
   async function handleDecline() {
-    if (loadingAction) return;
+    if (loadingAction || isFinished) return;
 
     setLoadingAction("decline");
 
     try {
-      await onDecline(request.id);
+      await onDecline();
     } finally {
       setLoadingAction(null);
     }
   }
 
   return (
-    <article className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+    <article
+      className={`rounded-xl border p-5 shadow-sm transition-shadow ${
+        isFinished
+          ? "border-gray-200 bg-gray-50 opacity-75"
+          : "border-gray-100 bg-white hover:shadow-md"
+      }`}
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="flex-shrink-0">
           {request.requester.avatar_url ? (
@@ -126,62 +122,85 @@ export default function RequestCard({
               alt={`${request.requester.name ?? "Requester"} avatar`}
               width={56}
               height={56}
-              className="h-14 w-14 rounded-full object-cover"
+              className={`h-14 w-14 rounded-full object-cover ${isFinished ? "grayscale" : ""}`}
             />
           ) : (
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-500 text-base font-semibold text-white">
+            <div
+              className={`flex h-14 w-14 items-center justify-center rounded-full text-base font-semibold text-white ${
+                isFinished ? "bg-gray-400" : "bg-blue-500"
+              }`}
+            >
               {initials}
             </div>
           )}
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-gray-900">
+          <p className={isFinished ? "font-semibold text-gray-700" : "font-semibold text-gray-900"}>
             {request.requester.name ?? "Unknown user"}
           </p>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className={isFinished ? "mt-1 text-sm text-gray-500" : "mt-1 text-sm text-gray-600"}>
             wants to join: {request.activity.title}
           </p>
 
-          {bio ? <p className="mt-1 text-sm text-gray-500">{bio}</p> : null}
+          {isFinished ? (
+            <p className="mt-1 text-xs font-medium text-gray-500">
+              This activity has finished and this request is now read-only.
+            </p>
+          ) : null}
 
-          <p className="mt-2 text-xs text-gray-400">
+          {!isFinished && request.activity.is_full ? (
+            <p className="mt-1 text-xs font-medium text-amber-600">
+              Activity currently full ({request.activity.approved_requests_count}/
+              {request.activity.max_participants}). Accepting will overbook.
+            </p>
+          ) : null}
+
+          {bio ? (
+            <p className={isFinished ? "mt-1 text-sm text-gray-400" : "mt-1 text-sm text-gray-500"}>
+              {bio}
+            </p>
+          ) : null}
+
+          <p className={isFinished ? "mt-2 text-xs text-gray-400" : "mt-2 text-xs text-gray-400"}>
             Requested {formatTimeAgo(request.created_at)}
           </p>
 
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={handleApprove}
-              disabled={loadingAction !== null}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loadingAction === "approve" ? (
-                <>
-                  <LoadingSpinner />
-                  <span>Processing...</span>
-                </>
-              ) : (
-                "Accept"
-              )}
-            </button>
+          {!isFinished ? (
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleApprove}
+                disabled={loadingAction !== null}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loadingAction === "approve" ? (
+                  <>
+                    <LoadingSpinner />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  "Accept"
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={handleDecline}
-              disabled={loadingAction !== null}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-200 px-4 py-2.5 font-medium text-gray-700 transition-colors hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loadingAction === "decline" ? (
-                <>
-                  <LoadingSpinner />
-                  <span>Processing...</span>
-                </>
-              ) : (
-                "Decline"
-              )}
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={handleDecline}
+                disabled={loadingAction !== null}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-200 px-4 py-2.5 font-medium text-gray-700 transition-colors hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loadingAction === "decline" ? (
+                  <>
+                    <LoadingSpinner />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  "Decline"
+                )}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </article>

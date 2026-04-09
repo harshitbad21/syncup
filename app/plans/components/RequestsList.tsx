@@ -1,36 +1,50 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import type { PendingJoinRequest } from "@/app/lib/queries/join-requests";
 import { approveRequest, declineRequest } from "@/app/plans/actions";
 
 import RequestCard from "./RequestCard";
 
-type RequestListItem = {
-  id: string;
-  requester: {
-    name: string | null;
-    avatar_url: string | null;
-    bio: string | null;
-  };
-  activity: {
-    title: string;
-  };
-  created_at: string;
-};
-
 type RequestsListProps = {
-  requests: RequestListItem[];
+  requests: PendingJoinRequest[];
 };
 
 export default function RequestsList({ requests }: RequestsListProps) {
-  const [localRequests, setLocalRequests] = useState<RequestListItem[]>(requests);
+  const router = useRouter();
+  const [localRequests, setLocalRequests] = useState<PendingJoinRequest[]>(requests);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   async function handleRequestAction(
-    requestId: string,
+    request: PendingJoinRequest,
     action: "approve" | "decline"
   ): Promise<void> {
-    const requestIndex = localRequests.findIndex((request) => request.id === requestId);
+    if (request.activity.is_finished) {
+      return;
+    }
+
+    if (
+      action === "approve" &&
+      request.activity.is_full &&
+      typeof window !== "undefined"
+    ) {
+      const overbookBy = request.activity.approved_requests_count + 1 - request.activity.max_participants;
+      const proceed = window.confirm(
+        `This activity appears full (${request.activity.approved_requests_count}/${request.activity.max_participants}). Accept anyway?${
+          overbookBy > 0 ? ` This will overbook by ${overbookBy}.` : ""
+        }`
+      );
+
+      if (!proceed) {
+        return;
+      }
+    }
+
+    setStatusMessage(null);
+
+    const requestIndex = localRequests.findIndex((item) => item.id === request.id);
 
     if (requestIndex === -1) {
       return;
@@ -39,19 +53,20 @@ export default function RequestsList({ requests }: RequestsListProps) {
     const requestToRestore = localRequests[requestIndex];
 
     setLocalRequests((currentRequests) =>
-      currentRequests.filter((request) => request.id !== requestId)
+      currentRequests.filter((item) => item.id !== request.id)
     );
 
     const result =
       action === "approve"
-        ? await approveRequest(requestId)
-        : await declineRequest(requestId);
+        ? await approveRequest(request.id)
+        : await declineRequest(request.id);
 
     if (!result.success) {
       console.error(result.error ?? `Failed to ${action} request`);
+      setStatusMessage(result.error ?? `Failed to ${action} request`);
 
       setLocalRequests((currentRequests) => {
-        const alreadyRestored = currentRequests.some((request) => request.id === requestId);
+        const alreadyRestored = currentRequests.some((item) => item.id === request.id);
 
         if (alreadyRestored) {
           return currentRequests;
@@ -65,7 +80,13 @@ export default function RequestsList({ requests }: RequestsListProps) {
       return;
     }
 
-    console.log(`Request ${action}d successfully`);
+    if (result.warning) {
+      setStatusMessage(result.warning);
+    } else {
+      setStatusMessage(result.message ?? `Request ${action}d successfully`);
+    }
+
+    router.refresh();
   }
 
   if (localRequests.length === 0) {
@@ -78,18 +99,26 @@ export default function RequestsList({ requests }: RequestsListProps) {
         <p className="mt-2 max-w-sm text-sm text-gray-400">
           You&apos;ll see join requests here when someone wants to join your activities
         </p>
+        {statusMessage ? (
+          <p className="mt-3 max-w-sm text-sm text-amber-600">{statusMessage}</p>
+        ) : null}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {statusMessage ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          {statusMessage}
+        </div>
+      ) : null}
       {localRequests.map((request) => (
         <RequestCard
           key={request.id}
           request={request}
-          onApprove={(requestId) => handleRequestAction(requestId, "approve")}
-          onDecline={(requestId) => handleRequestAction(requestId, "decline")}
+          onApprove={() => handleRequestAction(request, "approve")}
+          onDecline={() => handleRequestAction(request, "decline")}
         />
       ))}
     </div>
