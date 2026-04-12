@@ -4,6 +4,7 @@ import { Syne } from "next/font/google";
 import ThemeProvider from "./components/ThemeProvider";
 import { AuthProvider } from "./lib/auth-context";
 import "./globals.css";
+import "leaflet/dist/leaflet.css";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",

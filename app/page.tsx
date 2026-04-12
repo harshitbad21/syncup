@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
+import dynamic from "next/dynamic";
 import BottomNav from "./components/BottomNav";
 import ProtectedPage from "./components/ProtectedPage";
 import { supabase } from "@/app/lib/supabase";
 import { useAuth } from "./lib/auth-context";
+import { haversineDistanceKm } from "./lib/geo";
+
+const ActivityMap = dynamic(() => import("./components/ActivityMap"), {
+  ssr: false,
+});
 
 /* ─── Types ───────────────────────────────────────────────── */
 interface Activity {
@@ -52,16 +58,6 @@ const lightPins: Record<string, { bg: string; color: string }> = {
   other:    { bg: "#dbeafe", color: "#1e40af" },
 };
 
-// Deterministic (but visually spread) pin position derived from the UUID
-function stablePos(id: string) {
-  let h = 0;
-  for (const c of id) h = (((h << 5) - h) + c.charCodeAt(0)) | 0;
-  const abs  = Math.abs(h);
-  const top  = 20 + (abs % 48);          // 20–68 %
-  const left = 12 + ((abs * 1337) % 75); // 12–87 %
-  return { top: `${top}%`, left: `${left}%` };
-}
-
 // Human-readable scheduled time
 function formatTime(iso: string): string {
   const d = new Date(iso);
@@ -80,6 +76,14 @@ const filters = [
   { label: "🚬 Spark",  match: (a: Activity) => a.mode === "spark" },
 ];
 
+const distanceOptions = [
+  { label: "Any", value: "any" },
+  { label: "2 km", value: 2 },
+  { label: "5 km", value: 5 },
+  { label: "10 km", value: 10 },
+  { label: "25 km", value: 25 },
+] as const;
+
 /* ─── Component ───────────────────────────────────────────── */
 export default function MapPage() {
   const { resolvedTheme } = useTheme();
@@ -89,10 +93,44 @@ export default function MapPage() {
   const [activeFilter, setActiveFilter] = useState("All");
   const [activities,   setActivities]   = useState<Activity[]>([]);
   const [loading,      setLoading]      = useState(true);
+  const [locLoading,   setLocLoading]   = useState(true);
+  const [locError,     setLocError]     = useState<string | null>(null);
+  const [userCoords,   setUserCoords]   = useState<{ lat: number; lng: number } | null>(null);
+  const [maxDistanceKm, setMaxDistanceKm] = useState<number | "any">("any");
   const [searchText,   setSearchText]   = useState("");
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [requestingId, setRequestingId] = useState<string | null>(null);
   const [requestedIds, setRequestedIds] = useState<Record<string, true>>({});
   const [requestErrors, setRequestErrors] = useState<Record<string, string>>({});
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  /* ── Geolocation on mount ──────────────────────────────── */
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setLocError("Geolocation is not supported by your browser.");
+      setLocLoading(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setLocLoading(false);
+      },
+      (err) => {
+        setLocLoading(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocError("Location permission denied. Distance filtering is disabled.");
+        } else {
+          setLocError("Could not get your location. Distance filtering is disabled.");
+        }
+      },
+      { timeout: 10000, maximumAge: 60000 }
+    );
+  }, []);
 
   /* ── Fetch live activities ──────────────────────────────── */
   useEffect(() => {
@@ -278,9 +316,43 @@ export default function MapPage() {
         !searchText.trim() ||
         a.title.toLowerCase().includes(searchText.toLowerCase()) ||
         (a.host_name ?? "").toLowerCase().includes(searchText.toLowerCase());
-      return matchesFilter && matchesSearch;
+
+      const matchesDistance =
+        maxDistanceKm === "any" ||
+        !userCoords ||
+        haversineDistanceKm(userCoords, { lat: a.latitude, lng: a.longitude }) <= maxDistanceKm;
+
+      return matchesFilter && matchesSearch && matchesDistance;
     });
-  }, [activities, activeFilter, searchText]);
+  }, [activities, activeFilter, searchText, maxDistanceKm, userCoords]);
+
+  useEffect(() => {
+    if (!selectedActivityId) {
+      return;
+    }
+
+    if (!filtered.some((activity) => activity.id === selectedActivityId)) {
+      setSelectedActivityId(null);
+    }
+  }, [filtered, selectedActivityId]);
+
+  useEffect(() => {
+    if (!selectedActivityId) {
+      return;
+    }
+
+    const selectedCard = cardRefs.current[selectedActivityId];
+
+    if (!selectedCard) {
+      return;
+    }
+
+    selectedCard.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [filtered, selectedActivityId]);
 
   /* ── Render ─────────────────────────────────────────────── */
   return (
@@ -369,51 +441,61 @@ export default function MapPage() {
                 </button>
               ))}
             </div>
+
+            <div
+              className="hide-scrollbar"
+              style={{ display: "flex", gap: "8px", marginTop: "8px", overflowX: "auto", paddingBottom: "2px" }}
+            >
+              {distanceOptions.map((option) => (
+                <button
+                  key={option.label}
+                  onClick={() => setMaxDistanceKm(option.value)}
+                  disabled={!userCoords && option.value !== "any"}
+                  style={{
+                    flexShrink: 0,
+                    padding: "6px 14px",
+                    borderRadius: "999px",
+                    border: "1px solid",
+                    borderColor: maxDistanceKm === option.value ? "var(--accent)" : "var(--border)",
+                    background:
+                      maxDistanceKm === option.value ? "rgba(37,99,235,0.15)" : "var(--surface)",
+                    color: maxDistanceKm === option.value ? "var(--accent)" : "var(--text-muted)",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    cursor: !userCoords && option.value !== "any" ? "not-allowed" : "pointer",
+                    opacity: !userCoords && option.value !== "any" ? 0.5 : 1,
+                    fontFamily: "var(--font-body)",
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            {locLoading ? (
+              <p style={{ marginTop: "6px", fontSize: "11px", color: "var(--text-muted)" }}>
+                Getting your location...
+              </p>
+            ) : locError ? (
+              <p style={{ marginTop: "6px", fontSize: "11px", color: "#f59e0b" }}>
+                {locError}
+              </p>
+            ) : null}
           </div>
 
-          {/* Activity pins — stable positions from UUID hash */}
-          {filtered.map((act) => {
-            const pos   = stablePos(act.id);
-            const s     = pinStyles[colorKey(act)];
-            const emoji = typeEmoji[act.activity_type] ?? "✨";
-            return (
-              <div
-                key={act.id}
-                style={{
-                  position: "absolute",
-                  top: pos.top,
-                  left: pos.left,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  background: s.bg,
-                  color: s.color,
-                  padding: "5px 10px",
-                  borderRadius: "20px",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  boxShadow: "0 2px 12px rgba(0,0,0,0.25)",
-                  cursor: "pointer",
-                  zIndex: 5,
-                  transform: "translateX(-50%) translateY(-50%)",
-                  whiteSpace: "nowrap",
-                  transition: "transform 0.15s ease",
-                  userSelect: "none",
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.transform =
-                    "translateX(-50%) translateY(-50%) scale(1.1)";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.transform =
-                    "translateX(-50%) translateY(-50%) scale(1)";
-                }}
-              >
-                <span>{emoji}</span>
-                <span>{act.title}</span>
-              </div>
-            );
-          })}
+          <div style={{ position: "absolute", inset: 0, zIndex: 1 }}>
+            <ActivityMap
+              activities={filtered.map((activity) => ({
+                id: activity.id,
+                latitude: activity.latitude,
+                longitude: activity.longitude,
+                title: activity.title,
+              }))}
+              selectedActivityId={selectedActivityId}
+              onMarkerClick={setSelectedActivityId}
+              userCoords={userCoords}
+            />
+          </div>
 
           {/* Empty state on the map */}
           {!loading && filtered.length === 0 && (
@@ -421,6 +503,7 @@ export default function MapPage() {
               style={{
                 position: "absolute",
                 inset: 0,
+                zIndex: 6,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -489,20 +572,33 @@ export default function MapPage() {
               {filtered.map((a) => {
                 const s     = pinStyles[colorKey(a)];
                 const emoji = typeEmoji[a.activity_type] ?? "✨";
+                const isSelected = selectedActivityId === a.id;
+                const distanceKm = userCoords
+                  ? haversineDistanceKm(userCoords, { lat: a.latitude, lng: a.longitude })
+                  : null;
                 return (
                   <div
                     key={a.id}
+                    ref={(node) => {
+                      cardRefs.current[a.id] = node;
+                    }}
+                    onClick={() => setSelectedActivityId(a.id)}
                     style={{
                       flexShrink: 0,
                       width: "210px",
                       background: "var(--surface)",
-                      border: "1px solid var(--border)",
+                      border: isSelected ? "1px solid var(--accent)" : "1px solid var(--border)",
                       borderRadius: "16px",
                       padding: "14px",
                       display: "flex",
                       flexDirection: "column",
                       gap: "8px",
-                      transition: "background 0.2s ease",
+                      transition: "background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease",
+                      boxShadow: isSelected
+                        ? "0 0 0 1px rgba(37,99,235,0.14), 0 10px 24px rgba(37,99,235,0.16)"
+                        : "none",
+                      transform: isSelected ? "translateY(-2px)" : "translateY(0)",
+                      cursor: "pointer",
                     }}
                   >
                     {/* Header */}
@@ -577,6 +673,20 @@ export default function MapPage() {
                       >
                         👥 {a.max_participants} max
                       </span>
+                      {distanceKm !== null ? (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            background: "var(--input-bg)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "999px",
+                            padding: "3px 10px",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          📍 {distanceKm < 1 ? `${(distanceKm * 1000).toFixed(0)} m` : `${distanceKm.toFixed(1)} km`}
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* Note preview — no quotes */}
@@ -614,7 +724,10 @@ export default function MapPage() {
                     ) : (
                       <>
                         <button
-                          onClick={() => handleRequestToJoin(a.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRequestToJoin(a.id);
+                          }}
                           disabled={requestingId === a.id || !!requestedIds[a.id]}
                           style={{
                             background: requestedIds[a.id] ? "var(--input-bg)" : "var(--accent)",

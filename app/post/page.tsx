@@ -28,19 +28,10 @@ const activityTypes = [
   { id: "other",  emoji: "✨", label: "Other"    },
 ];
 
-// Auto-generated title per activity type
-const activityTitles: Record<string, string> = {
-  smoke:  "Smoke Sesh",
-  coffee: "Coffee Run",
-  drinks: "Drinks Out",
-  club:   "Clubbing Night",
-  trek:   "Trek Session",
-  sports: "Sports Hangout",
-  food:   "Food Run",
-  movie:  "Movie Night",
-  walk:   "Evening Walk",
-  gaming: "Gaming Session",
-  other:  "Spontaneous Plan",
+type LocationSearchResult = {
+  name: string;
+  lat: number;
+  lng: number;
 };
 
 const ctaLabel: Record<string, string> = {
@@ -112,6 +103,7 @@ export default function PostPage() {
   const [note,            setNote]           = useState("");
   const [planTime,        setPlanTime]       = useState("20:00");
   const [maxParticipants, setMaxParticipants] = useState(5);
+  const [customTitle, setCustomTitle] = useState("");
   // Use local date for default — toISOString() gives UTC date which is
   // yesterday for IST users in the early morning hours
   const [tripDate, setTripDate] = useState(localDateStr);
@@ -121,6 +113,10 @@ export default function PostPage() {
   const [locError,     setLocError]     = useState<string | null>(null);
   const [coords,       setCoords]       = useState<{ lat: number; lng: number } | null>(null);
   const [locationName, setLocationName] = useState<string>("");
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [locationSearchQuery, setLocationSearchQuery] = useState("");
+  const [locationSearchResults, setLocationSearchResults] = useState<LocationSearchResult[]>([]);
+  const [searchingLocation, setSearchingLocation] = useState(false);
 
   // Submit state
   const [submitting,  setSubmitting]  = useState(false);
@@ -178,10 +174,72 @@ export default function PostPage() {
     );
   }, []);
 
+  useEffect(() => {
+    if (!isSearchingLocation) {
+      return;
+    }
+
+    const query = locationSearchQuery.trim();
+
+    if (query.length < 2) {
+      setLocationSearchResults([]);
+      setSearchingLocation(false);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(async () => {
+      setSearchingLocation(true);
+
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`
+        );
+        const data = (await response.json()) as Array<{
+          display_name?: string;
+          lat: string;
+          lon: string;
+        }>;
+
+        setLocationSearchResults(
+          (data ?? [])
+            .map((item) => ({
+              name: item.display_name ?? "Unknown location",
+              lat: Number(item.lat),
+              lng: Number(item.lon),
+            }))
+            .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng))
+        );
+      } catch {
+        setLocationSearchResults([]);
+      } finally {
+        setSearchingLocation(false);
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [isSearchingLocation, locationSearchQuery]);
+
+  function closeLocationSearch() {
+    setIsSearchingLocation(false);
+    setLocationSearchQuery("");
+    setLocationSearchResults([]);
+    setSearchingLocation(false);
+  }
+
+  function handleSelectLocation(result: LocationSearchResult) {
+    setCoords({ lat: result.lat, lng: result.lng });
+    setLocationName(result.name);
+    setLocError(null);
+    closeLocationSearch();
+  }
+
   /* ── Submit ───────────────────────────────────────────────── */
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!activity) { setSubmitError("Please select an activity type."); return; }
+    if (!customTitle.trim()) { setSubmitError("Please enter a title for your activity."); return; }
     if (!coords)   { setSubmitError("Location is required to post."); return; }
     if (!user)     { router.replace("/login"); return; }
 
@@ -195,7 +253,7 @@ export default function PostPage() {
       host_id:          user.id,
       mode,
       activity_type:    activity,
-      title:            activityTitles[activity] ?? "Activity",
+      title:            customTitle.trim(),
       description:      note.trim() || null,
       latitude:         coords.lat,
       longitude:        coords.lng,
@@ -253,6 +311,165 @@ export default function PostPage() {
         </div>
       )}
 
+      {isSearchingLocation && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            zIndex: 50,
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "420px",
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "18px",
+              padding: "18px",
+              boxShadow: "0 18px 50px rgba(0,0,0,0.35)",
+            }}
+          >
+            <h2
+              style={{
+                fontFamily: "var(--font-heading)",
+                fontSize: "20px",
+                fontWeight: 700,
+                color: "var(--text-primary)",
+              }}
+            >
+              Search location
+            </h2>
+
+            <input
+              type="text"
+              value={locationSearchQuery}
+              onChange={(e) => setLocationSearchQuery(e.target.value)}
+              placeholder="Search for a place"
+              autoFocus
+              style={{
+                width: "100%",
+                marginTop: "14px",
+                background: "var(--input-bg)",
+                border: "1px solid var(--border)",
+                borderRadius: "12px",
+                padding: "12px 14px",
+                color: "var(--text-primary)",
+                fontSize: "14px",
+                fontFamily: "var(--font-body)",
+                outline: "none",
+              }}
+            />
+
+            <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
+              {searchingLocation ? (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    color: "var(--text-muted)",
+                    fontSize: "13px",
+                  }}
+                >
+                  <Spinner color="var(--text-muted)" />
+                  Searching locations…
+                </div>
+              ) : null}
+
+              {!searchingLocation &&
+              locationSearchQuery.trim().length >= 2 &&
+              locationSearchResults.length === 0 ? (
+                <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+                  No locations found.
+                </p>
+              ) : null}
+
+              {!searchingLocation && locationSearchQuery.trim().length < 2 ? (
+                <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+                  Type at least 2 characters to search.
+                </p>
+              ) : null}
+
+              {locationSearchResults.map((result) => (
+                <button
+                  key={`${result.name}-${result.lat}-${result.lng}`}
+                  type="button"
+                  onClick={() => handleSelectLocation(result)}
+                  style={{
+                    width: "100%",
+                    textAlign: "left",
+                    background: "var(--input-bg)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "12px",
+                    padding: "12px 14px",
+                    color: "var(--text-primary)",
+                    fontSize: "13px",
+                    fontFamily: "var(--font-body)",
+                    cursor: "pointer",
+                    transition: "background 0.15s ease, border-color 0.15s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = "var(--accent)";
+                    e.currentTarget.style.background = "rgba(37,99,235,0.08)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = "var(--border)";
+                    e.currentTarget.style.background = "var(--input-bg)";
+                  }}
+                >
+                  {result.name}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
+              <button
+                type="button"
+                onClick={closeLocationSearch}
+                style={{
+                  flex: 1,
+                  padding: "11px 14px",
+                  background: "var(--input-bg)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "12px",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  fontFamily: "var(--font-body)",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={closeLocationSearch}
+                style={{
+                  flex: 1,
+                  padding: "11px 14px",
+                  background: "rgba(37,99,235,0.10)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "12px",
+                  color: "var(--accent)",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  fontFamily: "var(--font-body)",
+                  cursor: "pointer",
+                }}
+              >
+                Keep current location
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="app-shell" style={{ overflowY: "auto", paddingBottom: "100px" }}>
         <form onSubmit={handleSubmit}>
           <div style={{ padding: "28px 20px 0" }}>
@@ -292,32 +509,61 @@ export default function PostPage() {
                   : "#16a34a",
                 display: "flex",
                 alignItems: "center",
-                gap: "8px",
+                justifyContent: "space-between",
+                gap: "12px",
                 fontSize: "12px",
               }}
             >
-              {locLoading && (
-                <>
-                  <Spinner color="var(--text-muted)" />
-                  <span style={{ color: "var(--text-muted)" }}>
-                    Getting your location…
-                  </span>
-                </>
-              )}
-              {locError && (
-                <>
-                  <span>⚠️</span>
-                  <span style={{ color: "#fca5a5" }}>{locError}</span>
-                </>
-              )}
-              {coords && !locError && (
-                <>
-                  <span>📍</span>
-                  <span style={{ color: "#4ade80", fontWeight: 500 }}>
-                    {locationName || "Location found"}
-                  </span>
-                </>
-              )}
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                {locLoading && (
+                  <>
+                    <Spinner color="var(--text-muted)" />
+                    <span style={{ color: "var(--text-muted)" }}>
+                      Getting your location…
+                    </span>
+                  </>
+                )}
+                {locError && (
+                  <>
+                    <span>⚠️</span>
+                    <span style={{ color: "#fca5a5" }}>{locError}</span>
+                  </>
+                )}
+                {coords && !locError && (
+                  <>
+                    <span>📍</span>
+                    <span
+                      style={{
+                        color: "#4ade80",
+                        fontWeight: 500,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {locationName || "Location found"}
+                    </span>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSearchingLocation(true)}
+                style={{
+                  flexShrink: 0,
+                  padding: "6px 10px",
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "999px",
+                  color: "var(--text-primary)",
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  fontFamily: "var(--font-body)",
+                  cursor: "pointer",
+                }}
+              >
+                Change location
+              </button>
             </div>
 
             {/* ── Mode selector ─────────────────────────────── */}
@@ -504,29 +750,28 @@ export default function PostPage() {
               ))}
             </div>
 
-            {/* Show auto-generated title preview */}
             {activity && (
-              <div
-                style={{
-                  marginTop: "10px",
-                  padding: "8px 12px",
-                  background: "var(--surface)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "8px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  fontSize: "12px",
-                  color: "var(--text-muted)",
-                }}
-              >
-                <span>✏️</span>
-                <span>
-                  Will be posted as:{" "}
-                  <strong style={{ color: "var(--text-primary)" }}>
-                    {activityTitles[activity]}
-                  </strong>
-                </span>
+              <div style={{ marginTop: "20px" }}>
+                <p className="label-upper" style={{ marginBottom: "10px" }}>
+                  Title
+                </p>
+                <input
+                  type="text"
+                  placeholder="What are you planning? (e.g., 'Coffee at Starbucks')"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  style={{
+                    width: "100%",
+                    background: "var(--input-bg)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "12px",
+                    padding: "12px 16px",
+                    color: "var(--text-primary)",
+                    fontSize: "14px",
+                    fontFamily: "var(--font-body)",
+                    outline: "none",
+                  }}
+                />
               </div>
             )}
 
