@@ -34,16 +34,20 @@ type LocationSearchResult = {
   lng: number;
 };
 
+type NominatimSearchItem = {
+  display_name?: string;
+  lat: string;
+  lon: string;
+};
+
+const TITLE_MIN_LENGTH = 3;
+const TITLE_MAX_LENGTH = 120;
+
 const ctaLabel: Record<string, string> = {
   spark: "Post Spark",
   plan:  "Post Plan",
   trip:  "Post Trip",
 };
-
-/* ─── Helpers ────────────────────────────────────────────────── */
-function addHours(date: Date, h: number) {
-  return new Date(date.getTime() + h * 60 * 60 * 1000);
-}
 
 /**
  * Returns local date string as YYYY-MM-DD — avoids the UTC offset trap.
@@ -90,6 +94,11 @@ function buildTimestamps(
   };
 }
 
+function isTitleValid(title: string): boolean {
+  const trimmedLength = title.trim().length;
+  return trimmedLength >= TITLE_MIN_LENGTH && trimmedLength <= TITLE_MAX_LENGTH;
+}
+
 /* ─── Component ─────────────────────────────────────────────── */
 export default function PostPage() {
   const router   = useRouter();
@@ -117,11 +126,22 @@ export default function PostPage() {
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [locationSearchResults, setLocationSearchResults] = useState<LocationSearchResult[]>([]);
   const [searchingLocation, setSearchingLocation] = useState(false);
+  const [locationSearchError, setLocationSearchError] = useState<string | null>(null);
 
   // Submit state
   const [submitting,  setSubmitting]  = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showToast,   setShowToast]   = useState(false);
+  const trimmedTitle = customTitle.trim();
+  const titleLength = customTitle.length;
+  const isNearTitleLimit = titleLength >= 85;
+  const showInlineTitleError = customTitle.length > 0 && !isTitleValid(customTitle);
+  const isSubmitDisabled =
+    submitting ||
+    !activity ||
+    !trimmedTitle ||
+    !isTitleValid(customTitle) ||
+    !coords;
 
 
   /* ── Geolocation on mount ─────────────────────────────────── */
@@ -184,21 +204,23 @@ export default function PostPage() {
     if (query.length < 2) {
       setLocationSearchResults([]);
       setSearchingLocation(false);
+      setLocationSearchError(null);
       return;
     }
 
     const timeoutId = window.setTimeout(async () => {
       setSearchingLocation(true);
+      setLocationSearchError(null);
 
       try {
         const response = await fetch(
           `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`
         );
-        const data = (await response.json()) as Array<{
-          display_name?: string;
-          lat: string;
-          lon: string;
-        }>;
+        if (!response.ok) {
+          throw new Error("Location search failed");
+        }
+
+        const data = (await response.json()) as NominatimSearchItem[];
 
         setLocationSearchResults(
           (data ?? [])
@@ -211,6 +233,7 @@ export default function PostPage() {
         );
       } catch {
         setLocationSearchResults([]);
+        setLocationSearchError("Could not search locations right now. Please try again.");
       } finally {
         setSearchingLocation(false);
       }
@@ -226,6 +249,7 @@ export default function PostPage() {
     setLocationSearchQuery("");
     setLocationSearchResults([]);
     setSearchingLocation(false);
+    setLocationSearchError(null);
   }
 
   function handleSelectLocation(result: LocationSearchResult) {
@@ -238,8 +262,11 @@ export default function PostPage() {
   /* ── Submit ───────────────────────────────────────────────── */
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!customTitle.trim() || !isTitleValid(customTitle)) {
+      setSubmitError("Please enter a title (3–120 characters).");
+      return;
+    }
     if (!activity) { setSubmitError("Please select an activity type."); return; }
-    if (!customTitle.trim()) { setSubmitError("Please enter a title for your activity."); return; }
     if (!coords)   { setSubmitError("Location is required to post."); return; }
     if (!user)     { router.replace("/login"); return; }
 
@@ -253,7 +280,7 @@ export default function PostPage() {
       host_id:          user.id,
       mode,
       activity_type:    activity,
-      title:            customTitle.trim(),
+      title:            customTitle.trim().slice(0, TITLE_MAX_LENGTH),
       description:      note.trim() || null,
       latitude:         coords.lat,
       longitude:        coords.lng,
@@ -384,9 +411,16 @@ export default function PostPage() {
 
               {!searchingLocation &&
               locationSearchQuery.trim().length >= 2 &&
+              !locationSearchError &&
               locationSearchResults.length === 0 ? (
                 <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
                   No locations found.
+                </p>
+              ) : null}
+
+              {locationSearchError ? (
+                <p style={{ color: "#fca5a5", fontSize: "13px" }}>
+                  {locationSearchError}
                 </p>
               ) : null}
 
@@ -526,10 +560,12 @@ export default function PostPage() {
                 {locError && (
                   <>
                     <span>⚠️</span>
-                    <span style={{ color: "#fca5a5" }}>{locError}</span>
+                    <span style={{ color: "#fca5a5" }}>
+                      {locError} Choose a location manually to continue.
+                    </span>
                   </>
                 )}
-                {coords && !locError && (
+                {coords && (
                   <>
                     <span>📍</span>
                     <span
@@ -759,11 +795,18 @@ export default function PostPage() {
                   type="text"
                   placeholder="What are you planning? (e.g., 'Coffee at Starbucks')"
                   value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
+                  onChange={(e) => {
+                    setCustomTitle(e.target.value.slice(0, TITLE_MAX_LENGTH));
+                    if (submitError === "Please enter a title (3–120 characters).") {
+                      setSubmitError(null);
+                    }
+                  }}
+                  aria-invalid={showInlineTitleError}
+                  aria-describedby="title-help title-count"
                   style={{
                     width: "100%",
                     background: "var(--input-bg)",
-                    border: "1px solid var(--border)",
+                    border: showInlineTitleError ? "1px solid #f59e0b" : "1px solid var(--border)",
                     borderRadius: "12px",
                     padding: "12px 16px",
                     color: "var(--text-primary)",
@@ -772,6 +815,39 @@ export default function PostPage() {
                     outline: "none",
                   }}
                 />
+                <div
+                  style={{
+                    marginTop: "8px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                  }}
+                >
+                  <p
+                    id="title-help"
+                    role={showInlineTitleError ? "alert" : undefined}
+                    style={{
+                      minHeight: "18px",
+                      color: showInlineTitleError ? "#f59e0b" : "var(--text-muted)",
+                      fontSize: "12px",
+                    }}
+                  >
+                    {showInlineTitleError
+                      ? "Please enter a title (3–120 characters)."
+                      : "Choose a clear title so people know what you are planning."}
+                  </p>
+                  <span
+                    id="title-count"
+                    style={{
+                      flexShrink: 0,
+                      color: isNearTitleLimit ? "#f59e0b" : "var(--text-muted)",
+                      fontSize: "12px",
+                    }}
+                  >
+                    {titleLength} / {TITLE_MAX_LENGTH} characters
+                  </span>
+                </div>
               </div>
             )}
 
@@ -896,22 +972,32 @@ export default function PostPage() {
             {/* ── CTA Button ────────────────────────────────── */}
             <button
               type="submit"
-              disabled={submitting || locLoading || !!locError}
+              disabled={isSubmitDisabled}
+              aria-label={
+                isSubmitDisabled
+                  ? "Complete the activity type, title, and location before posting"
+                  : ctaLabel[mode]
+              }
+              title={
+                isSubmitDisabled
+                  ? "Complete the activity type, title, and location before posting"
+                  : undefined
+              }
               style={{
                 marginTop: "24px",
                 width: "100%",
                 padding: "16px",
                 background:
-                  submitting || locLoading || locError
+                  isSubmitDisabled
                     ? "var(--surface)"
                     : "var(--accent)",
                 color:
-                  submitting || locLoading || locError
+                  isSubmitDisabled
                     ? "var(--text-muted)"
                     : "#fff",
                 border: "1px solid",
                 borderColor:
-                  submitting || locLoading || locError
+                  isSubmitDisabled
                     ? "var(--border)"
                     : "var(--accent)",
                 borderRadius: "14px",
@@ -919,7 +1005,7 @@ export default function PostPage() {
                 fontWeight: 700,
                 fontFamily: "var(--font-heading)",
                 cursor:
-                  submitting || locLoading || locError
+                  isSubmitDisabled
                     ? "not-allowed"
                     : "pointer",
                 letterSpacing: "0.03em",
