@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth-context";
 
 interface Props {
   children: ReactNode;
+  allowIncompleteProfile?: boolean;
 }
 
 /**
@@ -14,9 +15,14 @@ interface Props {
  * - No session → silently redirects to /login
  * - Session present → renders children normally
  */
-export default function ProtectedPage({ children }: Props) {
-  const { session, loading } = useAuth();
+export default function ProtectedPage({
+  children,
+  allowIncompleteProfile = false,
+}: Props) {
+  const { session, loading, profileLoading, profileComplete } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const onboardingPath = "/onboarding/profile";
 
   useEffect(() => {
     if (!loading && !session) {
@@ -24,8 +30,30 @@ export default function ProtectedPage({ children }: Props) {
     }
   }, [session, loading, router]);
 
+  useEffect(() => {
+    if (loading || !session || profileLoading) {
+      return;
+    }
+
+    if (!profileComplete && !allowIncompleteProfile && pathname !== onboardingPath) {
+      router.replace(onboardingPath);
+      return;
+    }
+
+    if (profileComplete && pathname === onboardingPath) {
+      router.replace("/");
+    }
+  }, [allowIncompleteProfile, loading, pathname, profileComplete, profileLoading, router, session]);
+
   // Show a centered loading dot while we're waiting for the auth response
-  if (loading || !session) {
+  const waitingForRedirect =
+    !!session &&
+    !loading &&
+    !profileLoading &&
+    ((!profileComplete && !allowIncompleteProfile && pathname !== onboardingPath) ||
+      (profileComplete && pathname === onboardingPath));
+
+  if (loading || !session || profileLoading || waitingForRedirect) {
     return (
       <div
         className="app-shell"

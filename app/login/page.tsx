@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { fetchProfileByUserId, isProfileComplete } from "../lib/profile";
 import { createClient } from "../lib/supabase";
 
 export default function LoginPage() {
@@ -73,7 +74,21 @@ export default function LoginPage() {
           return;
         }
       }
-      router.replace("/");
+
+      const verifiedUserId = data?.user?.id ?? session?.user?.id ?? null;
+
+      if (!verifiedUserId) {
+        router.replace("/onboarding/profile");
+        return;
+      }
+
+      try {
+        const profile = await fetchProfileByUserId(supabase, verifiedUserId);
+        router.replace(isProfileComplete(profile) ? "/" : "/onboarding/profile");
+      } catch (profileError) {
+        console.error("[SyncUp] profile check failed after verifyOtp", profileError);
+        router.replace("/onboarding/profile");
+      }
     }
   }
 

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { User, Session } from "@supabase/supabase-js";
+import { fetchProfileByUserId, isProfileComplete, type ProfileRecord } from "./profile";
 import { createClient } from "./supabase";
 
 /* ─── Types ───────────────────────────────────────────────── */
@@ -17,12 +18,20 @@ interface AuthState {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  profile: ProfileRecord | null;
+  profileLoading: boolean;
+  profileComplete: boolean;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState>({
   session: null,
   user: null,
   loading: true,
+  profile: null,
+  profileLoading: true,
+  profileComplete: false,
+  refreshProfile: async () => {},
 });
 
 /* ─── Provider ────────────────────────────────────────────── */
@@ -30,11 +39,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser]       = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<ProfileRecord | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const pathname              = usePathname();
 
   const handleSession = useCallback((s: Session | null) => {
     setSession(s);
     setUser(s?.user ?? null);
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    const supabase = createClient();
+    const currentUserId = supabase.auth.getUser
+      ? (await supabase.auth.getUser()).data.user?.id ?? null
+      : null;
+
+    if (!currentUserId) {
+      setProfile(null);
+      setProfileLoading(false);
+      return;
+    }
+
+    setProfileLoading(true);
+
+    try {
+      const nextProfile = await fetchProfileByUserId(supabase, currentUserId);
+      setProfile(nextProfile);
+    } catch (error) {
+      console.error("[SyncUp] Failed to fetch profile", error);
+      setProfile(null);
+    } finally {
+      setProfileLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -66,8 +102,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [pathname, handleSession]);
 
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      setProfileLoading(false);
+      return;
+    }
+
+    refreshProfile();
+  }, [user, pathname, refreshProfile]);
+
+  const profileComplete = isProfileComplete(profile);
+
   return (
-    <AuthContext.Provider value={{ session, user, loading }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        user,
+        loading,
+        profile,
+        profileLoading,
+        profileComplete,
+        refreshProfile,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
