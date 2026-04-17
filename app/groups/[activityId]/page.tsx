@@ -1,0 +1,472 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+
+import BottomNav from "@/app/components/BottomNav";
+import ProtectedPage from "@/app/components/ProtectedPage";
+import ChatInput from "@/app/groups/components/ChatInput";
+import ChatMessage from "@/app/groups/components/ChatMessage";
+import { getBrowserSupabaseClient } from "@/app/lib/browser-supabase";
+import { useAuth } from "@/app/lib/auth-context";
+import { getProfileDisplayName } from "@/app/lib/profile";
+
+const PAGE_BG = "#FAF7F0";
+
+type ActivityChatRow = {
+  activity_id: string | null;
+  activities:
+    | {
+        id: string;
+        title: string | null;
+        host_id: string;
+      }
+    | {
+        id: string;
+        title: string | null;
+        host_id: string;
+      }[]
+    | null;
+};
+
+type ApprovedCountRow = {
+  activity_id: string;
+};
+
+type ChatMessageRecord = {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  sentAt: string;
+};
+
+type BroadcastMessagePayload = {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  sentAt: string;
+};
+
+function getSingleRelation<T>(value: T | T[] | null): T | null {
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+
+  return value;
+}
+
+function formatTimeLabel(iso: string): string {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Just now";
+  }
+
+  return date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export default function ActivityGroupChatPage() {
+  const params = useParams<{ activityId: string }>();
+  const { user, profile } = useAuth();
+  const activityId = params?.activityId ?? "";
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+
+  const [activityTitle, setActivityTitle] = useState("Group chat");
+  const [participantCount, setParticipantCount] = useState(1);
+  const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
+  const [loadingMeta, setLoadingMeta] = useState(true);
+  const [loadingError, setLoadingError] = useState<string | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState("Connecting...");
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const senderName = useMemo(() => {
+    return (
+      getProfileDisplayName(profile) ??
+      user?.email?.split("@")[0] ??
+      "Someone"
+    );
+  }, [profile, user?.email]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadChatMeta() {
+      if (!activityId) {
+        setLoadingError("Missing activity chat ID.");
+        setLoadingMeta(false);
+        return;
+      }
+
+      const supabase = getBrowserSupabaseClient();
+
+      setLoadingMeta(true);
+      setLoadingError(null);
+
+      const { data: chatRow, error: chatError } = await supabase
+        .from("activity_chats")
+        .select("activity_id, activities!left(id, title, host_id)")
+        .eq("activity_id", activityId)
+        .maybeSingle<ActivityChatRow>();
+
+      if (cancelled) {
+        return;
+      }
+
+      if (chatError) {
+        setLoadingError(chatError.message);
+        setLoadingMeta(false);
+        return;
+      }
+
+      if (!chatRow) {
+        setLoadingError("This group chat is not available.");
+        setLoadingMeta(false);
+        return;
+      }
+
+      const activity = getSingleRelation(chatRow.activities);
+      setActivityTitle(activity?.title?.trim() || "Activity group");
+
+      const { data: approvedRows, error: approvedError } = await supabase
+        .from("join_requests")
+        .select("activity_id")
+        .eq("activity_id", activityId)
+        .eq("status", "approved");
+
+      if (cancelled) {
+        return;
+      }
+
+      if (approvedError) {
+        setLoadingError(approvedError.message);
+        setLoadingMeta(false);
+        return;
+      }
+
+      setParticipantCount(((approvedRows ?? []) as ApprovedCountRow[]).length + 1);
+      setLoadingMeta(false);
+    }
+
+    loadChatMeta();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
+
+  useEffect(() => {
+    if (!activityId || !user) {
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    const channel = supabase.channel(`activity-chat:${activityId}`, {
+      config: {
+        broadcast: {
+          self: true,
+        },
+      },
+    });
+
+    channelRef.current = channel;
+
+    channel
+      .on("broadcast", { event: "message" }, ({ payload }) => {
+        const message = payload as BroadcastMessagePayload;
+
+        setMessages((currentMessages) => {
+          if (currentMessages.some((existingMessage) => existingMessage.id === message.id)) {
+            return currentMessages;
+          }
+
+          return [
+            ...currentMessages,
+            {
+              id: message.id,
+              senderId: message.senderId,
+              senderName: message.senderName,
+              text: message.text,
+              sentAt: message.sentAt,
+            },
+          ];
+        });
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setConnectionStatus("Live");
+          return;
+        }
+
+        if (status === "CHANNEL_ERROR") {
+          setConnectionStatus("Connection issue");
+          return;
+        }
+
+        if (status === "TIMED_OUT") {
+          setConnectionStatus("Reconnecting...");
+          return;
+        }
+
+        setConnectionStatus("Connecting...");
+      });
+
+    return () => {
+      channelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [activityId, user]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [messages]);
+
+  async function handleSendMessage(messageText: string): Promise<void> {
+    if (!channelRef.current || !user) {
+      setSendError("Chat connection is not ready yet.");
+      return;
+    }
+
+    setSendError(null);
+
+    const payload: BroadcastMessagePayload = {
+      id: crypto.randomUUID(),
+      senderId: user.id,
+      senderName,
+      text: messageText,
+      sentAt: new Date().toISOString(),
+    };
+
+    const sendStatus = await channelRef.current.send({
+      type: "broadcast",
+      event: "message",
+      payload,
+    });
+
+    if (sendStatus !== "ok") {
+      setSendError("Message could not be sent. Please try again.");
+    }
+  }
+
+  return (
+    <ProtectedPage>
+      <div
+        className="app-shell"
+        style={{
+          minHeight: "100vh",
+          background: PAGE_BG,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <header
+          style={{
+            padding: "22px 20px 18px",
+            borderBottom: "1px solid #E6D7CC",
+            background: "rgba(250,247,240,0.92)",
+            backdropFilter: "blur(12px)",
+            position: "sticky",
+            top: 0,
+            zIndex: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+            <div>
+              <Link
+                href="/groups"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  textDecoration: "none",
+                  color: "#8B766A",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                }}
+              >
+                ← Groups
+              </Link>
+              <h1
+                style={{
+                  marginTop: "10px",
+                  color: "#2F241F",
+                  fontSize: "24px",
+                  lineHeight: 1.15,
+                  fontWeight: 800,
+                  fontFamily: "var(--font-heading)",
+                }}
+              >
+                {loadingMeta ? "Loading chat..." : activityTitle}
+              </h1>
+              <p
+                style={{
+                  marginTop: "8px",
+                  color: "#8B766A",
+                  fontSize: "13px",
+                }}
+              >
+                {participantCount} participant{participantCount === 1 ? "" : "s"} · {connectionStatus}
+              </p>
+            </div>
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "18px",
+                background: "#F6DFE7",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "22px",
+                flexShrink: 0,
+              }}
+            >
+              💬
+            </div>
+          </div>
+        </header>
+
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            padding: "18px 20px 104px",
+            gap: "16px",
+          }}
+        >
+          <div
+            style={{
+              borderRadius: "20px",
+              background: "#FFF5E8",
+              border: "1px solid #F1DEC9",
+              color: "#8B5E34",
+              padding: "12px 14px",
+              fontSize: "13px",
+              lineHeight: 1.5,
+            }}
+          >
+            Live-only chat for the MVP. Messages disappear when everyone leaves or refreshes.
+          </div>
+
+          {loadingError ? (
+            <div
+              style={{
+                borderRadius: "24px",
+                border: "1px solid #F4B8C7",
+                background: "#FDE8EC",
+                color: "#A64D71",
+                padding: "16px 18px",
+                lineHeight: 1.5,
+              }}
+            >
+              Could not load this group: {loadingError}
+            </div>
+          ) : (
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                gap: "14px",
+                overflowY: "auto",
+                paddingRight: "2px",
+              }}
+            >
+              {messages.length === 0 ? (
+                <div
+                  style={{
+                    margin: "auto 0",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    textAlign: "center",
+                    gap: "12px",
+                    color: "#6E5C53",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "72px",
+                      height: "72px",
+                      borderRadius: "24px",
+                      background: "#FFFDFC",
+                      border: "1px solid #E6D7CC",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "30px",
+                      boxShadow: "0 12px 30px rgba(134, 92, 75, 0.08)",
+                    }}
+                  >
+                    👋
+                  </div>
+                  <div>
+                    <p style={{ color: "#2F241F", fontSize: "18px", fontWeight: 700 }}>
+                      Group is live
+                    </p>
+                    <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: 1.6 }}>
+                      Say hi to get the conversation going.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                messages.map((message) => (
+                  <ChatMessage
+                    key={message.id}
+                    isOwnMessage={message.senderId === user?.id}
+                    senderName={message.senderName}
+                    text={message.text}
+                    timestampLabel={formatTimeLabel(message.sentAt)}
+                  />
+                ))
+              )}
+              <div ref={bottomRef} />
+            </div>
+          )}
+
+          {sendError ? (
+            <div
+              style={{
+                borderRadius: "18px",
+                background: "#FDE8EC",
+                border: "1px solid #F4B8C7",
+                color: "#A64D71",
+                padding: "12px 14px",
+                fontSize: "13px",
+              }}
+            >
+              {sendError}
+            </div>
+          ) : null}
+
+          <div
+            style={{
+              position: "sticky",
+              bottom: "88px",
+            }}
+          >
+            <ChatInput
+              disabled={!!loadingError || loadingMeta || !user}
+              onSend={handleSendMessage}
+            />
+          </div>
+        </div>
+
+        <BottomNav />
+      </div>
+    </ProtectedPage>
+  );
+}
