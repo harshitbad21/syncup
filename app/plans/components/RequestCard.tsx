@@ -177,7 +177,7 @@ export default function RequestCard({
                 {loadingAction === "approve" ? (
                   <>
                     <LoadingSpinner />
-                    <span>Processing...</span>
+                    <span>Creating group...</span>
                   </>
                 ) : (
                   "Accept"

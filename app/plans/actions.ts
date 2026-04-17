@@ -18,13 +18,16 @@ type JoinRequestForActionRow = {
   status: string;
   created_at: string;
   activity_id: string;
+  requester_id: string;
   activities:
     | {
         host_id: string;
+        title: string;
         max_participants: number;
       }
     | {
         host_id: string;
+        title: string;
         max_participants: number;
       }[]
     | null;
@@ -64,7 +67,7 @@ async function updateJoinRequestStatus(
     const { data: existingRequest, error: fetchError } = await supabase
       .from("join_requests")
       .select(
-        "id, status, created_at, activity_id, activities!join_requests_activity_id_activities_fkey(host_id, max_participants)"
+        "id, status, created_at, activity_id, requester_id, activities!join_requests_activity_id_activities_fkey(host_id, title, max_participants)"
       )
       .eq("id", requestId)
       .maybeSingle<JoinRequestForActionRow>();
@@ -160,8 +163,32 @@ async function updateJoinRequestStatus(
       return { success: false, error: "Request already processed" };
     }
 
+    if (status === "approved") {
+      const { error: chatError } = await ensureActivityChatMembership({
+        supabase,
+        activityId: existingRequest.activity_id,
+        hostId: activity.host_id,
+        participantId: existingRequest.requester_id,
+      });
+
+      if (chatError) {
+        await supabase
+          .from("join_requests")
+          .update({ status: "pending" })
+          .eq("id", requestId)
+          .eq("status", "approved");
+
+        return {
+          success: false,
+          error: `Could not create the activity group chat: ${chatError}`,
+        };
+      }
+    }
+
     revalidatePath("/plans");
     revalidatePath("/");
+    revalidatePath("/groups");
+    revalidatePath(`/groups/${existingRequest.activity_id}`);
 
     return {
       success: true,
@@ -186,4 +213,50 @@ export async function declineRequest(
   requestId: string
 ): Promise<RequestActionResult> {
   return updateJoinRequestStatus(requestId, "declined");
+}
+
+async function ensureActivityChatMembership({
+  supabase,
+  activityId,
+  hostId,
+  participantId,
+}: {
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+  activityId: string;
+  hostId: string;
+  participantId: string;
+}): Promise<{ error: string | null }> {
+  const { error: chatUpsertError } = await supabase
+    .from("activity_chats")
+    .upsert(
+      {
+        activity_id: activityId,
+      },
+      {
+        onConflict: "activity_id",
+        ignoreDuplicates: true,
+      }
+    );
+
+  if (chatUpsertError) {
+    return { error: chatUpsertError.message };
+  }
+
+  const participants = [
+    { activity_id: activityId, user_id: hostId },
+    { activity_id: activityId, user_id: participantId },
+  ];
+
+  const { error: participantInsertError } = await supabase
+    .from("chat_participants")
+    .upsert(participants, {
+      onConflict: "activity_id,user_id",
+      ignoreDuplicates: true,
+    });
+
+  if (participantInsertError) {
+    return { error: participantInsertError.message };
+  }
+
+  return { error: null };
 }
