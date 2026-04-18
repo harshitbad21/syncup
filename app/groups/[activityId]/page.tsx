@@ -9,7 +9,7 @@ import BottomNav from "@/app/components/BottomNav";
 import ProtectedPage from "@/app/components/ProtectedPage";
 import ChatInput from "@/app/groups/components/ChatInput";
 import ChatMessage from "@/app/groups/components/ChatMessage";
-import { getBrowserSupabaseClient } from "@/app/lib/browser-supabase";
+import { createClient } from "@/app/lib/supabase";
 import { useAuth } from "@/app/lib/auth-context";
 import { getProfileDisplayName } from "@/app/lib/profile";
 
@@ -51,6 +51,8 @@ type BroadcastMessagePayload = {
   sentAt: string;
 };
 
+const liveChatActivityIds = new Set<string>();
+
 function getSingleRelation<T>(value: T | T[] | null): T | null {
   if (Array.isArray(value)) {
     return value[0] ?? null;
@@ -84,8 +86,11 @@ export default function ActivityGroupChatPage() {
   const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
   const [loadingMeta, setLoadingMeta] = useState(true);
   const [loadingError, setLoadingError] = useState<string | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState("Connecting...");
+  const [connectionStatus, setConnectionStatus] = useState(
+    activityId && liveChatActivityIds.has(activityId) ? "Live" : "Connecting..."
+  );
   const [sendError, setSendError] = useState<string | null>(null);
+  const hasSubscribedRef = useRef(false);
 
   const senderName = useMemo(() => {
     return (
@@ -105,7 +110,7 @@ export default function ActivityGroupChatPage() {
         return;
       }
 
-      const supabase = getBrowserSupabaseClient();
+      const supabase = createClient();
 
       setLoadingMeta(true);
       setLoadingError(null);
@@ -114,7 +119,7 @@ export default function ActivityGroupChatPage() {
         .from("activity_chats")
         .select("activity_id, activities!left(id, title, host_id)")
         .eq("activity_id", activityId)
-        .maybeSingle<ActivityChatRow>();
+        .maybeSingle();
 
       if (cancelled) {
         return;
@@ -126,13 +131,15 @@ export default function ActivityGroupChatPage() {
         return;
       }
 
-      if (!chatRow) {
+      const typedChatRow = (chatRow as ActivityChatRow | null) ?? null;
+
+      if (!typedChatRow) {
         setLoadingError("This group chat is not available.");
         setLoadingMeta(false);
         return;
       }
 
-      const activity = getSingleRelation(chatRow.activities);
+      const activity = getSingleRelation(typedChatRow.activities);
       setActivityTitle(activity?.title?.trim() || "Activity group");
 
       const { data: approvedRows, error: approvedError } = await supabase
@@ -167,7 +174,14 @@ export default function ActivityGroupChatPage() {
       return;
     }
 
-    const supabase = getBrowserSupabaseClient();
+    if (liveChatActivityIds.has(activityId)) {
+      hasSubscribedRef.current = true;
+      setConnectionStatus("Live");
+    } else {
+      setConnectionStatus("Connecting...");
+    }
+
+    const supabase = createClient();
     const channel = supabase.channel(`activity-chat:${activityId}`, {
       config: {
         broadcast: {
@@ -179,8 +193,8 @@ export default function ActivityGroupChatPage() {
     channelRef.current = channel;
 
     channel
-      .on("broadcast", { event: "message" }, ({ payload }) => {
-        const message = payload as BroadcastMessagePayload;
+      .on("broadcast", { event: "message" }, ({ payload }: { payload: BroadcastMessagePayload }) => {
+        const message = payload;
 
         setMessages((currentMessages) => {
           if (currentMessages.some((existingMessage) => existingMessage.id === message.id)) {
@@ -199,23 +213,31 @@ export default function ActivityGroupChatPage() {
           ];
         });
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         if (status === "SUBSCRIBED") {
+          hasSubscribedRef.current = true;
+          liveChatActivityIds.add(activityId);
           setConnectionStatus("Live");
           return;
         }
 
         if (status === "CHANNEL_ERROR") {
-          setConnectionStatus("Connection issue");
+          if (!hasSubscribedRef.current) {
+            setConnectionStatus("Connection issue");
+          }
           return;
         }
 
         if (status === "TIMED_OUT") {
-          setConnectionStatus("Reconnecting...");
+          if (!hasSubscribedRef.current) {
+            setConnectionStatus("Reconnecting...");
+          }
           return;
         }
 
-        setConnectionStatus("Connecting...");
+        if (!hasSubscribedRef.current) {
+          setConnectionStatus("Connecting...");
+        }
       });
 
     return () => {

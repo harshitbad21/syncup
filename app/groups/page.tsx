@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import BottomNav from "@/app/components/BottomNav";
 import ProtectedPage from "@/app/components/ProtectedPage";
-import { getBrowserSupabaseClient } from "@/app/lib/browser-supabase";
+import { createClient } from "@/app/lib/supabase";
 
 const PAGE_BG = "#FAF7F0";
 
@@ -54,7 +54,7 @@ export default function GroupsPage() {
     let cancelled = false;
 
     async function loadGroups() {
-      const supabase = getBrowserSupabaseClient();
+      const supabase = createClient();
 
       setLoading(true);
       setError(null);
