@@ -31,7 +31,7 @@ export default function ChatMessage({
       >
         <span
           style={{
-            color: "#8A7769",
+            color: "var(--text-muted)",
             fontSize: "11px",
             fontWeight: 700,
             letterSpacing: "0.04em",
@@ -43,9 +43,9 @@ export default function ChatMessage({
         <div
           style={{
             borderRadius: isOwnMessage ? "22px 22px 8px 22px" : "22px 22px 22px 8px",
-            background: isOwnMessage ? "#E77FA2" : "#FFFDFC",
-            color: isOwnMessage ? "#FFF7FB" : "#2F241F",
-            border: isOwnMessage ? "none" : "1px solid #E6D7CC",
+            background: isOwnMessage ? "var(--accent)" : "var(--surface)",
+            color: isOwnMessage ? "var(--on-accent)" : "var(--text-primary)",
+            border: isOwnMessage ? "none" : "1px solid var(--border)",
             padding: "12px 14px",
             boxShadow: "0 10px 24px rgba(134, 92, 75, 0.08)",
             lineHeight: 1.5,
@@ -57,7 +57,7 @@ export default function ChatMessage({
         </div>
         <span
           style={{
-            color: "#9A867B",
+            color: "var(--text-faint)",
             fontSize: "11px",
           }}
         >

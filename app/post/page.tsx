@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import BottomNav from "../components/BottomNav";
 import ProtectedPage from "../components/ProtectedPage";
 import { useAuth } from "../lib/auth-context";
 import { createClient } from "../lib/supabase";
@@ -313,8 +312,8 @@ export default function PostPage() {
             bottom: "90px",
             left: "50%",
             transform: "translateX(-50%)",
-            background: "#16a34a",
-            color: "#fff",
+            background: "var(--sage)",
+            color: "var(--on-accent)",
             padding: "12px 24px",
             borderRadius: "999px",
             fontSize: "14px",
@@ -419,7 +418,7 @@ export default function PostPage() {
               ) : null}
 
               {locationSearchError ? (
-                <p style={{ color: "#fca5a5", fontSize: "13px" }}>
+                <p style={{ color: "var(--danger)", fontSize: "13px" }}>
                   {locationSearchError}
                 </p>
               ) : null}
@@ -450,7 +449,7 @@ export default function PostPage() {
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.borderColor = "var(--accent)";
-                    e.currentTarget.style.background = "rgba(37,99,235,0.08)";
+                    e.currentTarget.style.background = "var(--accent-soft)";
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.borderColor = "var(--border)";
@@ -487,7 +486,7 @@ export default function PostPage() {
                 style={{
                   flex: 1,
                   padding: "11px 14px",
-                  background: "rgba(37,99,235,0.10)",
+                  background: "var(--accent-soft)",
                   border: "1px solid var(--border)",
                   borderRadius: "12px",
                   color: "var(--accent)",
@@ -531,16 +530,16 @@ export default function PostPage() {
                 padding: "10px 14px",
                 borderRadius: "10px",
                 background: locError
-                  ? "rgba(220,38,38,0.08)"
+                  ? "var(--danger-soft)"
                   : locLoading
                   ? "var(--surface)"
-                  : "rgba(22,163,74,0.08)",
+                  : "var(--sage-soft)",
                 border: "1px solid",
                 borderColor: locError
-                  ? "#dc2626"
+                  ? "var(--danger)"
                   : locLoading
                   ? "var(--border)"
-                  : "#16a34a",
+                  : "var(--sage)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -560,7 +559,7 @@ export default function PostPage() {
                 {locError && (
                   <>
                     <span>⚠️</span>
-                    <span style={{ color: "#fca5a5" }}>
+                    <span style={{ color: "var(--danger)" }}>
                       {locError} Choose a location manually to continue.
                     </span>
                   </>
@@ -570,7 +569,7 @@ export default function PostPage() {
                     <span>📍</span>
                     <span
                       style={{
-                        color: "#4ade80",
+                        color: "var(--sage)",
                         fontWeight: 500,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
@@ -619,11 +618,11 @@ export default function PostPage() {
                     borderRadius: "14px",
                     border: "1.5px solid",
                     borderColor: mode === m.id ? "var(--accent)" : "var(--border)",
-                    background: mode === m.id ? "rgba(37,99,235,0.10)" : "var(--surface)",
+                    background: mode === m.id ? "var(--accent-soft)" : "var(--surface)",
                     color: mode === m.id ? "var(--accent)" : "var(--text-muted)",
                     cursor: "pointer",
                     fontFamily: "var(--font-body)",
-                    transition: "all 0.15s ease",
+                    transition: "background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease",
                   }}
                 >
                   <span style={{ fontSize: "22px" }}>{m.icon}</span>
@@ -773,11 +772,11 @@ export default function PostPage() {
                     borderRadius: "12px",
                     border: "1.5px solid",
                     borderColor: activity === a.id ? "var(--accent)" : "var(--border)",
-                    background: activity === a.id ? "rgba(37,99,235,0.10)" : "var(--surface)",
+                    background: activity === a.id ? "var(--accent-soft)" : "var(--surface)",
                     color: activity === a.id ? "var(--accent)" : "var(--text-primary)",
                     cursor: "pointer",
                     fontFamily: "var(--font-body)",
-                    transition: "all 0.15s ease",
+                    transition: "background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease",
                   }}
                 >
                   <span style={{ fontSize: "20px" }}>{a.emoji}</span>
@@ -806,7 +805,7 @@ export default function PostPage() {
                   style={{
                     width: "100%",
                     background: "var(--input-bg)",
-                    border: showInlineTitleError ? "1px solid #f59e0b" : "1px solid var(--border)",
+                    border: showInlineTitleError ? "1px solid var(--warning)" : "1px solid var(--border)",
                     borderRadius: "12px",
                     padding: "12px 16px",
                     color: "var(--text-primary)",
@@ -829,7 +828,7 @@ export default function PostPage() {
                     role={showInlineTitleError ? "alert" : undefined}
                     style={{
                       minHeight: "18px",
-                      color: showInlineTitleError ? "#f59e0b" : "var(--text-muted)",
+                      color: showInlineTitleError ? "var(--warning)" : "var(--text-muted)",
                       fontSize: "12px",
                     }}
                   >
@@ -841,7 +840,7 @@ export default function PostPage() {
                     id="title-count"
                     style={{
                       flexShrink: 0,
-                      color: isNearTitleLimit ? "#f59e0b" : "var(--text-muted)",
+                      color: isNearTitleLimit ? "var(--warning)" : "var(--text-muted)",
                       fontSize: "12px",
                     }}
                   >
@@ -954,10 +953,10 @@ export default function PostPage() {
                 style={{
                   marginTop: "16px",
                   padding: "10px 14px",
-                  background: "rgba(220,38,38,0.08)",
-                  border: "1px solid #dc2626",
+                  background: "var(--danger-soft)",
+                  border: "1px solid var(--danger)",
                   borderRadius: "10px",
-                  color: "#fca5a5",
+                  color: "var(--danger)",
                   fontSize: "12px",
                   display: "flex",
                   gap: "8px",
@@ -994,7 +993,7 @@ export default function PostPage() {
                 color:
                   isSubmitDisabled
                     ? "var(--text-muted)"
-                    : "#fff",
+                    : "var(--on-accent)",
                 border: "1px solid",
                 borderColor:
                   isSubmitDisabled
@@ -1013,7 +1012,7 @@ export default function PostPage() {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: "10px",
-                transition: "all 0.2s ease",
+                transition: "background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s ease",
               }}
             >
               {submitting ? (
@@ -1028,14 +1027,13 @@ export default function PostPage() {
           </div>
         </form>
 
-        <BottomNav />
       </div>
     </ProtectedPage>
   );
 }
 
 /* ── Spinner ─────────────────────────────────────────────────── */
-function Spinner({ color = "#fff" }: { color?: string }) {
+function Spinner({ color = "var(--on-accent)" }: { color?: string }) {
   return (
     <span
       style={{

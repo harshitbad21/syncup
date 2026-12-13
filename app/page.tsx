@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
-import BottomNav from "./components/BottomNav";
+import Link from "next/link";
 import ProtectedPage from "./components/ProtectedPage";
 import { supabase } from "@/app/lib/supabase";
 import { useAuth } from "./lib/auth-context";
@@ -11,6 +10,14 @@ import { haversineDistanceKm } from "./lib/geo";
 
 const ActivityMap = dynamic(() => import("./components/ActivityMap"), {
   ssr: false,
+  // Hold the space (and show something warm) while the map chunk loads.
+  loading: () => (
+    <div
+      className="skeleton"
+      style={{ position: "absolute", inset: 0, borderRadius: 0 }}
+      aria-hidden
+    />
+  ),
 });
 
 /* ─── Types ───────────────────────────────────────────────── */
@@ -30,6 +37,13 @@ interface Activity {
   is_active: boolean;
 }
 
+/* ─── Session cache ───────────────────────────────────────────
+   Keeps the last result in memory so coming back to the Map tab
+   paints instantly, then quietly refreshes in the background.
+──────────────────────────────────────────────────────────────── */
+let activitiesCache: Activity[] | null = null;
+let coordsCache: { lat: number; lng: number } | null = null;
+
 /* ─── Static lookup maps ──────────────────────────────────── */
 const typeEmoji: Record<string, string> = {
   smoke:  "🚬", coffee: "☕", drinks: "🍺", club:   "🎵",
@@ -45,17 +59,12 @@ function colorKey(a: Activity): string {
   return "other";
 }
 
-const darkPins: Record<string, { bg: string; color: string }> = {
-  spark:    { bg: "#991b1b", color: "#fca5a5" },
-  clubbing: { bg: "#3b1fa8", color: "#c4b5fd" },
-  trekking: { bg: "#166534", color: "#86efac" },
-  other:    { bg: "#1e3a5f", color: "#60a5fa" },
-};
-const lightPins: Record<string, { bg: string; color: string }> = {
-  spark:    { bg: "#fee2e2", color: "#991b1b" },
-  clubbing: { bg: "#ede9fe", color: "#5b21b6" },
-  trekking: { bg: "#dcfce7", color: "#166534" },
-  other:    { bg: "#dbeafe", color: "#1e40af" },
+// soft = tile / badge background, ink = text on soft, pin = map pin fill
+const tones: Record<string, { soft: string; ink: string; pin: string }> = {
+  spark:    { soft: "var(--accent-soft)", ink: "var(--accent-ink)", pin: "var(--accent)" },
+  clubbing: { soft: "var(--plum-soft)",   ink: "var(--plum)",       pin: "var(--plum)" },
+  trekking: { soft: "var(--sage-soft)",   ink: "var(--sage)",       pin: "var(--sage)" },
+  other:    { soft: "var(--sun-soft)",    ink: "var(--sun)",        pin: "var(--sun)" },
 };
 
 // Human-readable scheduled time
@@ -73,7 +82,7 @@ const filters = [
   { label: "🎵 Club",   match: (a: Activity) => a.activity_type === "club" },
   { label: "🥾 Trek",   match: (a: Activity) => a.activity_type === "trek" },
   { label: "☕ Coffee", match: (a: Activity) => a.activity_type === "coffee" },
-  { label: "🚬 Spark",  match: (a: Activity) => a.mode === "spark" },
+  { label: "⚡ Spark",  match: (a: Activity) => a.mode === "spark" },
 ];
 
 const distanceOptions = [
@@ -86,16 +95,14 @@ const distanceOptions = [
 
 /* ─── Component ───────────────────────────────────────────── */
 export default function MapPage() {
-  const { resolvedTheme } = useTheme();
   const { user }          = useAuth();
-  const pinStyles = resolvedTheme === "light" ? lightPins : darkPins;
 
   const [activeFilter, setActiveFilter] = useState("All");
-  const [activities,   setActivities]   = useState<Activity[]>([]);
-  const [loading,      setLoading]      = useState(true);
-  const [locLoading,   setLocLoading]   = useState(true);
+  const [activities,   setActivities]   = useState<Activity[]>(() => activitiesCache ?? []);
+  const [loading,      setLoading]      = useState(activitiesCache === null);
+  const [locLoading,   setLocLoading]   = useState(coordsCache === null);
   const [locError,     setLocError]     = useState<string | null>(null);
-  const [userCoords,   setUserCoords]   = useState<{ lat: number; lng: number } | null>(null);
+  const [userCoords,   setUserCoords]   = useState<{ lat: number; lng: number } | null>(coordsCache);
   const [maxDistanceKm, setMaxDistanceKm] = useState<number | "any">("any");
   const [searchText,   setSearchText]   = useState("");
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
@@ -114,10 +121,11 @@ export default function MapPage() {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setUserCoords({
+        coordsCache = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
-        });
+        };
+        setUserCoords(coordsCache);
         setLocLoading(false);
       },
       (err) => {
@@ -137,8 +145,8 @@ export default function MapPage() {
     let cancelled = false;
 
     const fetchMapData = async () => {
-      setLoading(true);
-      console.log("[SyncUp] Starting map fetch...");
+      // Stale-while-revalidate: only show the loading state when we have nothing cached.
+      if (activitiesCache === null) setLoading(true);
 
       const nowIso = new Date().toISOString();
       const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -203,9 +211,7 @@ export default function MapPage() {
         host_name: profiles.find((p) => p.id === a.host_id)?.name ?? "Unknown",
       }));
 
-      console.log(
-        `[SyncUp] Map fetched ${activitiesWithHosts.length} activities (with host names)`
-      );
+      activitiesCache = activitiesWithHosts;
       setActivities(activitiesWithHosts);
       setLoading(false);
     };
@@ -355,6 +361,18 @@ export default function MapPage() {
   }, [filtered, selectedActivityId]);
 
   /* ── Render ─────────────────────────────────────────────── */
+  const mapItems = filtered.map((activity) => {
+    const tone = tones[colorKey(activity)];
+    return {
+      id: activity.id,
+      latitude: activity.latitude,
+      longitude: activity.longitude,
+      title: activity.title,
+      emoji: typeEmoji[activity.activity_type] ?? "✨",
+      color: tone.pin,
+    };
+  });
+
   return (
     <ProtectedPage>
       <div className="app-shell" style={{ display: "flex", flexDirection: "column", overflowY: "auto" }}>
@@ -363,20 +381,24 @@ export default function MapPage() {
         <div
           style={{
             position: "relative",
-            height: "70vh",
+            height: "64vh",
+            minHeight: "380px",
             flexShrink: 0,
             background: "var(--map-bg)",
-            backgroundImage: `
-              linear-gradient(var(--map-grid) 1px, transparent 1px),
-              linear-gradient(90deg, var(--map-grid) 1px, transparent 1px)
-            `,
-            backgroundSize: "36px 36px",
             overflow: "hidden",
-            transition: "background 0.2s ease",
           }}
         >
-          {/* Search bar */}
-          <div style={{ position: "absolute", top: "16px", left: "16px", right: "16px", zIndex: 10 }}>
+          <div style={{ position: "absolute", inset: 0, zIndex: 1 }}>
+            <ActivityMap
+              activities={mapItems}
+              selectedActivityId={selectedActivityId}
+              onMarkerClick={setSelectedActivityId}
+              userCoords={userCoords}
+            />
+          </div>
+
+          {/* Search + filters (float over the map) */}
+          <div style={{ position: "absolute", top: "14px", left: "14px", right: "14px", zIndex: 10 }}>
             <div
               style={{
                 display: "flex",
@@ -385,13 +407,18 @@ export default function MapPage() {
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
                 borderRadius: "999px",
-                padding: "10px 16px",
+                padding: "11px 16px",
+                boxShadow: "var(--shadow-card)",
               }}
             >
-              <span style={{ fontSize: "16px" }}>🔍</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
               <input
                 type="text"
-                placeholder="Search activities..."
+                aria-label="Search activities"
+                placeholder="Search plans or people"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 style={{
@@ -399,102 +426,137 @@ export default function MapPage() {
                   border: "none",
                   outline: "none",
                   color: "var(--text-primary)",
-                  fontSize: "13px",
+                  fontSize: "14px",
                   flex: 1,
+                  minWidth: 0,
                   fontFamily: "var(--font-body)",
                 }}
               />
               {searchText && (
                 <button
                   onClick={() => setSearchText("")}
-                  style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "16px", padding: 0 }}
+                  aria-label="Clear search"
+                  style={{
+                    background: "var(--surface-2)",
+                    border: "none",
+                    color: "var(--text-muted)",
+                    cursor: "pointer",
+                    fontSize: "14px",
+                    width: "22px",
+                    height: "22px",
+                    borderRadius: "50%",
+                    lineHeight: 1,
+                  }}
                 >
                   ×
                 </button>
               )}
             </div>
 
-            {/* Filter pills */}
+            {/* Activity filters */}
             <div
               className="hide-scrollbar"
-              style={{ display: "flex", gap: "8px", marginTop: "10px", overflowX: "auto", paddingBottom: "2px" }}
+              style={{ display: "flex", gap: "8px", marginTop: "10px", overflowX: "auto", padding: "2px 2px 4px" }}
             >
-              {filters.map((f) => (
-                <button
-                  key={f.label}
-                  onClick={() => setActiveFilter(f.label)}
-                  style={{
-                    flexShrink: 0,
-                    padding: "6px 14px",
-                    borderRadius: "999px",
-                    border: "1px solid",
-                    borderColor: activeFilter === f.label ? "var(--accent)" : "var(--border)",
-                    background: activeFilter === f.label ? "rgba(37,99,235,0.15)" : "var(--surface)",
-                    color: activeFilter === f.label ? "var(--accent)" : "var(--text-muted)",
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    fontFamily: "var(--font-body)",
-                  }}
-                >
-                  {f.label}
-                </button>
-              ))}
+              {filters.map((f) => {
+                const active = activeFilter === f.label;
+                return (
+                  <button
+                    key={f.label}
+                    onClick={() => setActiveFilter(f.label)}
+                    aria-pressed={active}
+                    style={{
+                      flexShrink: 0,
+                      padding: "7px 14px",
+                      borderRadius: "999px",
+                      border: "1px solid",
+                      borderColor: active ? "var(--ink)" : "var(--border)",
+                      background: active ? "var(--ink)" : "var(--surface)",
+                      color: active ? "var(--on-ink)" : "var(--text-primary)",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      fontFamily: "var(--font-body)",
+                      boxShadow: active ? "none" : "var(--shadow-sm)",
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
             </div>
 
+            {/* Distance filter */}
             <div
               className="hide-scrollbar"
-              style={{ display: "flex", gap: "8px", marginTop: "8px", overflowX: "auto", paddingBottom: "2px" }}
+              style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "2px", overflowX: "auto", padding: "2px" }}
             >
-              {distanceOptions.map((option) => (
-                <button
-                  key={option.label}
-                  onClick={() => setMaxDistanceKm(option.value)}
-                  disabled={!userCoords && option.value !== "any"}
-                  style={{
-                    flexShrink: 0,
-                    padding: "6px 14px",
-                    borderRadius: "999px",
-                    border: "1px solid",
-                    borderColor: maxDistanceKm === option.value ? "var(--accent)" : "var(--border)",
-                    background:
-                      maxDistanceKm === option.value ? "rgba(37,99,235,0.15)" : "var(--surface)",
-                    color: maxDistanceKm === option.value ? "var(--accent)" : "var(--text-muted)",
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    cursor: !userCoords && option.value !== "any" ? "not-allowed" : "pointer",
-                    opacity: !userCoords && option.value !== "any" ? 0.5 : 1,
-                    fontFamily: "var(--font-body)",
-                  }}
-                >
-                  {option.label}
-                </button>
-              ))}
+              <span
+                style={{
+                  flexShrink: 0,
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  color: "var(--text-muted)",
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "999px",
+                  padding: "5px 10px",
+                  boxShadow: "var(--shadow-sm)",
+                }}
+              >
+                📍 Within
+              </span>
+              {distanceOptions.map((option) => {
+                const active = maxDistanceKm === option.value;
+                const disabled = !userCoords && option.value !== "any";
+                return (
+                  <button
+                    key={option.label}
+                    onClick={() => setMaxDistanceKm(option.value)}
+                    disabled={disabled}
+                    aria-pressed={active}
+                    style={{
+                      flexShrink: 0,
+                      padding: "5px 11px",
+                      borderRadius: "999px",
+                      border: "1px solid",
+                      borderColor: active ? "var(--accent)" : "var(--border)",
+                      background: active ? "var(--accent-soft)" : "var(--surface)",
+                      color: active ? "var(--accent-ink)" : "var(--text-muted)",
+                      fontSize: "11.5px",
+                      fontWeight: 700,
+                      cursor: disabled ? "not-allowed" : "pointer",
+                      opacity: disabled ? 0.5 : 1,
+                      fontFamily: "var(--font-body)",
+                      boxShadow: "var(--shadow-sm)",
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
             </div>
 
             {locLoading ? (
               <p style={{ marginTop: "6px", fontSize: "11px", color: "var(--text-muted)" }}>
-                Getting your location...
+                Finding you…
               </p>
             ) : locError ? (
-              <p style={{ marginTop: "6px", fontSize: "11px", color: "#f59e0b" }}>
+              <p
+                style={{
+                  marginTop: "6px",
+                  display: "inline-block",
+                  fontSize: "11px",
+                  color: "var(--warning)",
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  padding: "4px 10px",
+                }}
+              >
                 {locError}
               </p>
             ) : null}
-          </div>
-
-          <div style={{ position: "absolute", inset: 0, zIndex: 1 }}>
-            <ActivityMap
-              activities={filtered.map((activity) => ({
-                id: activity.id,
-                latitude: activity.latitude,
-                longitude: activity.longitude,
-                title: activity.title,
-              }))}
-              selectedActivityId={selectedActivityId}
-              onMarkerClick={setSelectedActivityId}
-              userCoords={userCoords}
-            />
           </div>
 
           {/* Empty state on the map */}
@@ -502,80 +564,119 @@ export default function MapPage() {
             <div
               style={{
                 position: "absolute",
-                inset: 0,
+                left: "20px",
+                right: "20px",
+                bottom: "44px",
                 zIndex: 6,
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                color: "var(--text-muted)",
-                paddingTop: "80px",
+                gap: "14px",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "22px",
+                padding: "16px",
+                boxShadow: "var(--shadow-pop)",
               }}
             >
-              <span style={{ fontSize: "32px" }}>🌐</span>
-              <p style={{ fontSize: "13px", fontWeight: 500 }}>No activities nearby</p>
-              <p style={{ fontSize: "11px" }}>Be the first — post a Spark!</p>
+              <span style={{ fontSize: "30px" }} aria-hidden>🌤️</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p className="font-heading" style={{ fontSize: "16px", fontWeight: 700 }}>
+                  Quiet around here
+                </p>
+                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  Be the spark — post a plan and see who joins.
+                </p>
+              </div>
+              <Link
+                href="/post"
+                style={{
+                  flexShrink: 0,
+                  background: "var(--ink)",
+                  color: "var(--on-ink)",
+                  textDecoration: "none",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  borderRadius: "999px",
+                  padding: "9px 14px",
+                }}
+              >
+                Post
+              </Link>
             </div>
           )}
         </div>
 
-        {/* ── Bottom Drawer ─────────────────────────────────── */}
+        {/* ── Bottom drawer ─────────────────────────────────── */}
         <div
           style={{
+            position: "relative",
+            zIndex: 5,
+            marginTop: "-28px",
             background: "var(--bg)",
-            borderTop: "1px solid var(--border)",
-            padding: "14px 16px 100px",
-            transition: "background 0.2s ease",
+            borderRadius: "30px 30px 0 0",
+            boxShadow: "0 -10px 30px rgba(80, 52, 30, 0.10)",
+            padding: "10px 0 120px",
           }}
         >
+          <div
+            style={{
+              width: "40px",
+              height: "4px",
+              borderRadius: "999px",
+              background: "var(--border-strong)",
+              margin: "0 auto 14px",
+            }}
+          />
+
           {/* Header row */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
+          <div style={{ padding: "0 20px", marginBottom: "12px" }}>
             {loading ? (
               <p className="label-upper" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <MiniSpinner /> Loading nearby…
+                <MiniSpinner /> Finding plans near you…
               </p>
             ) : (
-              <p className="label-upper">
-                {filtered.length} {filtered.length === 1 ? "Plan" : "Plans"} Nearby
-              </p>
+              <>
+                <h2 style={{ fontSize: "24px", lineHeight: 1.1 }}>
+                  {filtered.length === 0
+                    ? "Nothing yet"
+                    : `${filtered.length} ${filtered.length === 1 ? "plan" : "plans"} happening nearby`}
+                </h2>
+                <p style={{ marginTop: "4px", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  Tap a card to find it on the map, then ask to join.
+                </p>
+              </>
             )}
           </div>
 
           {/* Cards */}
           {loading ? (
-            /* Skeleton shimmer cards */
-            <div className="hide-scrollbar" style={{ display: "flex", gap: "12px", overflowX: "auto" }}>
+            <div className="hide-scrollbar" style={{ display: "flex", gap: "12px", overflowX: "auto", padding: "4px 20px" }}>
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  style={{
-                    flexShrink: 0,
-                    width: "210px",
-                    height: "130px",
-                    background: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "16px",
-                    opacity: 0.5,
-                    animation: "pulse 1.5s ease-in-out infinite",
-                  }}
+                  className="skeleton"
+                  style={{ flexShrink: 0, width: "262px", height: "196px", borderRadius: "24px" }}
                 />
               ))}
-              <style>{`@keyframes pulse { 0%,100%{opacity:.5} 50%{opacity:.25} }`}</style>
             </div>
           ) : filtered.length === 0 ? (
-            <p style={{ color: "var(--text-muted)", fontSize: "13px", textAlign: "center", paddingTop: "8px" }}>
-              No activities match this filter.
+            <p style={{ color: "var(--text-muted)", fontSize: "13px", textAlign: "center", padding: "8px 24px" }}>
+              No activities match these filters. Try widening the distance or clearing the search.
             </p>
           ) : (
-            <div className="hide-scrollbar" style={{ display: "flex", gap: "12px", overflowX: "auto" }}>
+            <div
+              className="hide-scrollbar"
+              style={{ display: "flex", gap: "12px", overflowX: "auto", padding: "4px 20px 12px", scrollSnapType: "x proximity" }}
+            >
               {filtered.map((a) => {
-                const s     = pinStyles[colorKey(a)];
+                const tone  = tones[colorKey(a)];
                 const emoji = typeEmoji[a.activity_type] ?? "✨";
                 const isSelected = selectedActivityId === a.id;
                 const distanceKm = userCoords
                   ? haversineDistanceKm(userCoords, { lat: a.latitude, lng: a.longitude })
                   : null;
+                const requested = !!requestedIds[a.id];
+                const sending = requestingId === a.id;
                 return (
                   <div
                     key={a.id}
@@ -585,40 +686,46 @@ export default function MapPage() {
                     onClick={() => setSelectedActivityId(a.id)}
                     style={{
                       flexShrink: 0,
-                      width: "210px",
+                      width: "262px",
+                      scrollSnapAlign: "start",
                       background: "var(--surface)",
-                      border: isSelected ? "1px solid var(--accent)" : "1px solid var(--border)",
-                      borderRadius: "16px",
-                      padding: "14px",
+                      border: isSelected ? "1.5px solid var(--accent)" : "1px solid var(--border)",
+                      borderRadius: "24px",
+                      padding: "16px",
                       display: "flex",
                       flexDirection: "column",
-                      gap: "8px",
-                      transition: "background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease",
-                      boxShadow: isSelected
-                        ? "0 0 0 1px rgba(37,99,235,0.14), 0 10px 24px rgba(37,99,235,0.16)"
-                        : "none",
-                      transform: isSelected ? "translateY(-2px)" : "translateY(0)",
+                      gap: "12px",
+                      transition: "border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease",
+                      boxShadow: isSelected ? "var(--shadow-pop)" : "var(--shadow-card)",
+                      transform: isSelected ? "translateY(-3px)" : "translateY(0)",
                       cursor: "pointer",
                     }}
                   >
                     {/* Header */}
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                       <span
+                        aria-hidden
                         style={{
-                          fontSize: "22px",
-                          background: s.bg,
-                          borderRadius: "10px",
-                          padding: "5px 7px",
+                          width: "46px",
+                          height: "46px",
+                          borderRadius: "16px",
+                          background: tone.soft,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "23px",
                           flexShrink: 0,
                         }}
                       >
                         {emoji}
                       </span>
-                      <div style={{ minWidth: 0 }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
                         <p
+                          className="font-heading"
                           style={{
-                            fontWeight: 600,
-                            fontSize: "13px",
+                            fontWeight: 700,
+                            fontSize: "17px",
+                            lineHeight: 1.2,
                             color: "var(--text-primary)",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -627,77 +734,48 @@ export default function MapPage() {
                         >
                           {a.title}
                         </p>
-                        <p style={{ color: "var(--text-muted)", fontSize: "11px" }}>
-                          {a.host_name}
+                        <p style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "2px" }}>
+                          Hosted by {a.host_name}
                         </p>
                       </div>
                     </div>
 
-                    {/* Mode badge + time pill */}
+                    {/* Mode badge + meta */}
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                       <span
                         style={{
-                          fontSize: "10px",
-                          fontWeight: 700,
+                          fontSize: "10.5px",
+                          fontWeight: 800,
                           letterSpacing: "0.08em",
                           textTransform: "uppercase",
-                          background: s.bg,
-                          color: s.color,
+                          background: tone.soft,
+                          color: tone.ink,
                           borderRadius: "999px",
-                          padding: "3px 10px",
+                          padding: "4px 10px",
                         }}
                       >
                         {a.mode}
                       </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          background: "var(--input-bg)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "999px",
-                          padding: "3px 10px",
-                          color: "var(--text-muted)",
-                        }}
-                      >
-                        🕐 {formatTime(a.scheduled_at)}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          background: "var(--input-bg)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "999px",
-                          padding: "3px 10px",
-                          color: "var(--text-muted)",
-                        }}
-                      >
-                        👥 {a.max_participants} max
-                      </span>
+                      <span className="pill">🕐 {formatTime(a.scheduled_at)}</span>
+                      <span className="pill">👥 {a.max_participants} max</span>
                       {distanceKm !== null ? (
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            background: "var(--input-bg)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "999px",
-                            padding: "3px 10px",
-                            color: "var(--text-muted)",
-                          }}
-                        >
+                        <span className="pill">
                           📍 {distanceKm < 1 ? `${(distanceKm * 1000).toFixed(0)} m` : `${distanceKm.toFixed(1)} km`}
                         </span>
                       ) : null}
                     </div>
 
-                    {/* Note preview — no quotes */}
+                    {/* Note preview */}
                     {a.description && (
                       <p
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12.5px",
+                          lineHeight: 1.45,
                           color: "var(--text-muted)",
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
                           overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
                         }}
                       >
                         {a.description}
@@ -708,15 +786,14 @@ export default function MapPage() {
                     {a.host_id === user?.id ? (
                       <div
                         style={{
-                          background: "var(--surface)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "10px",
-                          padding: "8px",
-                          fontSize: "11px",
-                          fontWeight: 600,
+                          background: "var(--surface-2)",
+                          border: "1px dashed var(--border-strong)",
+                          borderRadius: "999px",
+                          padding: "10px",
+                          fontSize: "12.5px",
+                          fontWeight: 700,
                           color: "var(--text-muted)",
                           textAlign: "center",
-                          letterSpacing: "0.04em",
                         }}
                       >
                         ✦ Your activity
@@ -728,36 +805,32 @@ export default function MapPage() {
                             e.stopPropagation();
                             handleRequestToJoin(a.id);
                           }}
-                          disabled={requestingId === a.id || !!requestedIds[a.id]}
+                          disabled={sending || requested}
                           style={{
-                            background: requestedIds[a.id] ? "var(--input-bg)" : "var(--accent)",
-                            color: requestedIds[a.id] ? "var(--text-muted)" : "#fff",
-                            border: requestedIds[a.id] ? "1px solid var(--border)" : "none",
-                            borderRadius: "10px",
-                            padding: "8px",
-                            fontSize: "12px",
-                            fontWeight: 600,
-                            cursor:
-                              requestingId === a.id || !!requestedIds[a.id]
-                                ? "not-allowed"
-                                : "pointer",
+                            background: requested ? "var(--sage-soft)" : "var(--ink)",
+                            color: requested ? "var(--sage)" : "var(--on-ink)",
+                            border: requested ? "1px solid var(--sage-line)" : "none",
+                            borderRadius: "999px",
+                            padding: "11px",
+                            fontSize: "13px",
+                            fontWeight: 700,
+                            cursor: sending || requested ? "default" : "pointer",
                             fontFamily: "var(--font-body)",
-                            letterSpacing: "0.02em",
-                            opacity: requestingId === a.id ? 0.8 : 1,
+                            opacity: sending ? 0.8 : 1,
                           }}
                         >
-                          {requestingId === a.id ? (
+                          {sending ? (
                             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                              <MiniSpinner /> Sending...
+                              <MiniSpinner /> Sending…
                             </span>
-                          ) : requestedIds[a.id] ? (
-                            "Request Sent"
+                          ) : requested ? (
+                            "✓ Request sent"
                           ) : (
-                            "Request to Join"
+                            "Request to join"
                           )}
                         </button>
                         {requestErrors[a.id] && (
-                          <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "4px" }}>
+                          <p style={{ color: "var(--danger)", fontSize: "11.5px" }}>
                             {requestErrors[a.id]}
                           </p>
                         )}
@@ -769,8 +842,6 @@ export default function MapPage() {
             </div>
           )}
         </div>
-
-        <BottomNav />
       </div>
     </ProtectedPage>
   );
@@ -781,15 +852,13 @@ function MiniSpinner() {
     <span
       style={{
         display: "inline-block",
-        width: "10px",
-        height: "10px",
-        border: "1.5px solid var(--text-muted)",
+        width: "11px",
+        height: "11px",
+        border: "2px solid currentColor",
         borderTopColor: "transparent",
         borderRadius: "50%",
         animation: "spin 0.8s linear infinite",
       }}
-    >
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </span>
+    />
   );
 }

@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-import BottomNav from "@/app/components/BottomNav";
 import ProtectedPage from "@/app/components/ProtectedPage";
 import ChatInput from "@/app/groups/components/ChatInput";
 import ChatMessage from "@/app/groups/components/ChatMessage";
@@ -13,7 +12,7 @@ import { createClient } from "@/app/lib/supabase";
 import { useAuth } from "@/app/lib/auth-context";
 import { getProfileDisplayName } from "@/app/lib/profile";
 
-const PAGE_BG = "#FAF7F0";
+const PAGE_BG = "var(--bg)";
 
 type ActivityChatRow = {
   activity_id: string | null;
@@ -294,7 +293,7 @@ export default function ActivityGroupChatPage() {
         <header
           style={{
             padding: "22px 20px 18px",
-            borderBottom: "1px solid #E6D7CC",
+            borderBottom: "1px solid var(--border)",
             background: "rgba(250,247,240,0.92)",
             backdropFilter: "blur(12px)",
             position: "sticky",
@@ -311,7 +310,7 @@ export default function ActivityGroupChatPage() {
                   alignItems: "center",
                   gap: "6px",
                   textDecoration: "none",
-                  color: "#8B766A",
+                  color: "var(--text-muted)",
                   fontSize: "12px",
                   fontWeight: 700,
                   letterSpacing: "0.08em",
@@ -323,7 +322,7 @@ export default function ActivityGroupChatPage() {
               <h1
                 style={{
                   marginTop: "10px",
-                  color: "#2F241F",
+                  color: "var(--text-primary)",
                   fontSize: "24px",
                   lineHeight: 1.15,
                   fontWeight: 800,
@@ -335,7 +334,7 @@ export default function ActivityGroupChatPage() {
               <p
                 style={{
                   marginTop: "8px",
-                  color: "#8B766A",
+                  color: "var(--text-muted)",
                   fontSize: "13px",
                 }}
               >
@@ -347,7 +346,7 @@ export default function ActivityGroupChatPage() {
                 width: "48px",
                 height: "48px",
                 borderRadius: "18px",
-                background: "#F6DFE7",
+                background: "var(--accent-soft)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -372,9 +371,9 @@ export default function ActivityGroupChatPage() {
           <div
             style={{
               borderRadius: "20px",
-              background: "#FFF5E8",
-              border: "1px solid #F1DEC9",
-              color: "#8B5E34",
+              background: "var(--sun-soft)",
+              border: "1px solid var(--border)",
+              color: "var(--warning)",
               padding: "12px 14px",
               fontSize: "13px",
               lineHeight: 1.5,
@@ -387,9 +386,9 @@ export default function ActivityGroupChatPage() {
             <div
               style={{
                 borderRadius: "24px",
-                border: "1px solid #F4B8C7",
-                background: "#FDE8EC",
-                color: "#A64D71",
+                border: "1px solid var(--accent-line)",
+                background: "var(--accent-soft)",
+                color: "var(--accent-ink)",
                 padding: "16px 18px",
                 lineHeight: 1.5,
               }}
@@ -416,7 +415,7 @@ export default function ActivityGroupChatPage() {
                     alignItems: "center",
                     textAlign: "center",
                     gap: "12px",
-                    color: "#6E5C53",
+                    color: "var(--text-muted)",
                   }}
                 >
                   <div
@@ -424,8 +423,8 @@ export default function ActivityGroupChatPage() {
                       width: "72px",
                       height: "72px",
                       borderRadius: "24px",
-                      background: "#FFFDFC",
-                      border: "1px solid #E6D7CC",
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -436,7 +435,7 @@ export default function ActivityGroupChatPage() {
                     👋
                   </div>
                   <div>
-                    <p style={{ color: "#2F241F", fontSize: "18px", fontWeight: 700 }}>
+                    <p style={{ color: "var(--text-primary)", fontSize: "18px", fontWeight: 700 }}>
                       Group is live
                     </p>
                     <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: 1.6 }}>
@@ -463,9 +462,9 @@ export default function ActivityGroupChatPage() {
             <div
               style={{
                 borderRadius: "18px",
-                background: "#FDE8EC",
-                border: "1px solid #F4B8C7",
-                color: "#A64D71",
+                background: "var(--accent-soft)",
+                border: "1px solid var(--accent-line)",
+                color: "var(--accent-ink)",
                 padding: "12px 14px",
                 fontSize: "13px",
               }}
@@ -487,7 +486,6 @@ export default function ActivityGroupChatPage() {
           </div>
         </div>
 
-        <BottomNav />
       </div>
     </ProtectedPage>
   );

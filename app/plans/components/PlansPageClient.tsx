@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import BottomNav from "@/app/components/BottomNav";
 import RequestsList from "@/app/plans/components/RequestsList";
 import TabNavigation from "@/app/plans/components/TabNavigation";
 import type { PendingJoinRequest } from "@/app/lib/queries/join-requests";
@@ -48,9 +47,9 @@ const typeEmoji: Record<string, string> = {
 };
 
 const modeColors: Record<string, { bg: string; color: string }> = {
-  spark: { bg: "rgba(153,27,27,0.15)", color: "#fca5a5" },
-  plan: { bg: "rgba(37,99,235,0.12)", color: "#93c5fd" },
-  trip: { bg: "rgba(124,58,237,0.12)", color: "#c4b5fd" },
+  spark: { bg: "var(--accent-soft)", color: "var(--accent-ink)" },
+  plan: { bg: "var(--sage-soft)", color: "var(--sage)" },
+  trip: { bg: "var(--plum-soft)", color: "var(--plum)" },
 };
 
 const modeIcon: Record<string, string> = {
@@ -143,20 +142,21 @@ export default function PlansPageClient({
         paddingBottom: "100px",
       }}
     >
-      <div style={{ padding: "28px 20px 0" }}>
+      <div style={{ padding: "30px 20px 0" }}>
+        <p className="label-upper" style={{ color: "var(--accent)" }}>
+          Your plans
+        </p>
         <h1
           style={{
-            fontFamily: "var(--font-heading)",
-            fontSize: "28px",
-            fontWeight: 700,
+            marginTop: "8px",
+            fontSize: "34px",
+            lineHeight: 1.05,
+            fontWeight: 800,
             color: "var(--text-primary)",
           }}
         >
-          My Plans
+          What you&apos;re hosting
         </h1>
-        <p className="label-upper" style={{ marginTop: "6px" }}>
-          Activities you&apos;ve posted
-        </p>
       </div>
 
       <div style={{ padding: "20px" }}>
@@ -180,16 +180,32 @@ export default function PlansPageClient({
                     textAlign: "center",
                   }}
                 >
-                  <span style={{ fontSize: "48px" }}>📋</span>
+                  <span
+                    aria-hidden
+                    style={{
+                      width: "84px",
+                      height: "84px",
+                      borderRadius: "28px",
+                      background: "var(--accent-soft)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "40px",
+                      transform: "rotate(-5deg)",
+                    }}
+                  >
+                    🗓️
+                  </span>
                   <div>
                     <p
+                      className="font-heading"
                       style={{
                         color: "var(--text-primary)",
-                        fontWeight: 600,
-                        fontSize: "16px",
+                        fontWeight: 700,
+                        fontSize: "22px",
                       }}
                     >
-                      No plans yet
+                      Nothing on the calendar
                     </p>
                     <p
                       style={{
@@ -206,16 +222,15 @@ export default function PlansPageClient({
                     onClick={() => router.push("/post")}
                     style={{
                       marginTop: "8px",
-                      padding: "12px 28px",
-                      background: "var(--accent)",
-                      color: "#fff",
+                      padding: "13px 28px",
+                      background: "var(--ink)",
+                      color: "var(--on-ink)",
                       border: "none",
-                      borderRadius: "12px",
+                      borderRadius: "999px",
                       fontSize: "14px",
                       fontWeight: 700,
-                      fontFamily: "var(--font-heading)",
+                      fontFamily: "var(--font-body)",
                       cursor: "pointer",
-                      letterSpacing: "0.03em",
                     }}
                   >
                     Post a Spark ⚡
@@ -277,7 +292,6 @@ export default function PlansPageClient({
         </TabNavigation>
       </div>
 
-      <BottomNav />
     </div>
   );
 }
@@ -303,18 +317,19 @@ function PlanCard({
       style={{
         background: "var(--surface)",
         border: "1px solid var(--border)",
-        borderRadius: "16px",
-        padding: "14px 16px",
+        borderRadius: "22px",
+        padding: "16px",
         display: "flex",
         gap: "14px",
         alignItems: "flex-start",
+        boxShadow: "var(--shadow-card)",
       }}
     >
       <div
         style={{
-          width: "44px",
-          height: "44px",
-          borderRadius: "12px",
+          width: "48px",
+          height: "48px",
+          borderRadius: "16px",
           background: mc.bg,
           display: "flex",
           alignItems: "center",
@@ -327,37 +342,37 @@ function PlanCard({
       </div>
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-          <p
-            style={{
-              fontWeight: 600,
-              fontSize: "14px",
-              color: "var(--text-primary)",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {plan.title}
-          </p>
+        <p
+          className="font-heading"
+          style={{
+            fontWeight: 700,
+            fontSize: "16px",
+            lineHeight: 1.25,
+            color: "var(--text-primary)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            marginBottom: "6px",
+          }}
+        >
+          {plan.title}
+        </p>
+
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <span
             style={{
               fontSize: "10px",
-              fontWeight: 700,
+              fontWeight: 800,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
               background: mc.bg,
               color: mc.color,
               borderRadius: "999px",
-              padding: "2px 8px",
-              flexShrink: 0,
+              padding: "3px 9px",
             }}
           >
             {mIcon} {plan.mode}
           </span>
-        </div>
-
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>
             🕐 {formatDateTime(plan.scheduled_at)}
           </span>
@@ -394,14 +409,13 @@ function PlanCard({
             flexShrink: 0,
             background: "transparent",
             border: "1px solid var(--border)",
-            borderRadius: "8px",
-            padding: "6px 10px",
-            color: deleting ? "var(--text-muted)" : "#ef4444",
+            borderRadius: "999px",
+            padding: "6px 12px",
+            color: deleting ? "var(--text-muted)" : "var(--danger)",
             fontSize: "11px",
             fontWeight: 600,
             cursor: deleting ? "not-allowed" : "pointer",
             fontFamily: "var(--font-body)",
-            transition: "all 0.15s ease",
           }}
         >
           {deleting ? "…" : "Cancel"}

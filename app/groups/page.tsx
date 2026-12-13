@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import BottomNav from "@/app/components/BottomNav";
 import ProtectedPage from "@/app/components/ProtectedPage";
 import { createClient } from "@/app/lib/supabase";
 
-const PAGE_BG = "#FAF7F0";
+const PAGE_BG = "var(--bg)";
 
 type GroupRow = {
   activity_id: string | null;
@@ -154,7 +153,7 @@ export default function GroupsPage() {
           <div style={{ marginBottom: "24px" }}>
             <p
               style={{
-                color: "#B07C67",
+                color: "var(--accent)",
                 fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.12em",
@@ -166,7 +165,7 @@ export default function GroupsPage() {
             <h1
               style={{
                 marginTop: "10px",
-                color: "#2F241F",
+                color: "var(--text-primary)",
                 fontSize: "32px",
                 lineHeight: 1.05,
                 fontWeight: 800,
@@ -178,7 +177,7 @@ export default function GroupsPage() {
             <p
               style={{
                 marginTop: "10px",
-                color: "#6E5C53",
+                color: "var(--text-muted)",
                 fontSize: "14px",
                 lineHeight: 1.6,
               }}
@@ -195,8 +194,8 @@ export default function GroupsPage() {
                   style={{
                     minHeight: "92px",
                     borderRadius: "24px",
-                    border: "1px solid #E6D7CC",
-                    background: "#FFFDFC",
+                    border: "1px solid var(--border)",
+                    background: "var(--surface)",
                     opacity: 0.65,
                     animation: "pulse 1.4s ease-in-out infinite",
                   }}
@@ -208,9 +207,9 @@ export default function GroupsPage() {
             <div
               style={{
                 borderRadius: "24px",
-                border: "1px solid #F4B8C7",
-                background: "#FDE8EC",
-                color: "#A64D71",
+                border: "1px solid var(--accent-line)",
+                background: "var(--accent-soft)",
+                color: "var(--accent-ink)",
                 padding: "16px 18px",
                 lineHeight: 1.5,
               }}
@@ -226,7 +225,7 @@ export default function GroupsPage() {
                 alignItems: "center",
                 textAlign: "center",
                 gap: "12px",
-                color: "#6E5C53",
+                color: "var(--text-muted)",
               }}
             >
               <div
@@ -234,7 +233,7 @@ export default function GroupsPage() {
                   width: "72px",
                   height: "72px",
                   borderRadius: "24px",
-                  background: "#F6DFE7",
+                  background: "var(--accent-soft)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -244,7 +243,7 @@ export default function GroupsPage() {
                 💬
               </div>
               <div>
-                <p style={{ color: "#2F241F", fontSize: "18px", fontWeight: 700 }}>
+                <p style={{ color: "var(--text-primary)", fontSize: "18px", fontWeight: 700 }}>
                   No active groups yet
                 </p>
                 <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: 1.6 }}>
@@ -266,8 +265,8 @@ export default function GroupsPage() {
                   <article
                     style={{
                       borderRadius: "28px",
-                      border: "1px solid #E6D7CC",
-                      background: "#FFFDFC",
+                      border: "1px solid var(--border)",
+                      background: "var(--surface)",
                       padding: "18px 18px 16px",
                       boxShadow: "0 12px 30px rgba(134, 92, 75, 0.08)",
                     }}
@@ -283,7 +282,7 @@ export default function GroupsPage() {
                       <div>
                         <p
                           style={{
-                            color: "#2F241F",
+                            color: "var(--text-primary)",
                             fontSize: "16px",
                             fontWeight: 700,
                             lineHeight: 1.35,
@@ -294,7 +293,7 @@ export default function GroupsPage() {
                         <p
                           style={{
                             marginTop: "8px",
-                            color: "#8B766A",
+                            color: "var(--text-muted)",
                             fontSize: "13px",
                           }}
                         >
@@ -307,7 +306,7 @@ export default function GroupsPage() {
                           width: "44px",
                           height: "44px",
                           borderRadius: "16px",
-                          background: "#F6DFE7",
+                          background: "var(--accent-soft)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -325,7 +324,6 @@ export default function GroupsPage() {
           )}
         </div>
 
-        <BottomNav />
       </div>
     </ProtectedPage>
   );

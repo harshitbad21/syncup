@@ -95,12 +95,12 @@ export default function RequestsList({ requests }: RequestsListProps) {
         <span aria-hidden="true" className="text-4xl">
           📭
         </span>
-        <p className="mt-4 font-medium text-gray-500">No pending requests</p>
-        <p className="mt-2 max-w-sm text-sm text-gray-400">
+        <p className="mt-4 font-heading text-xl font-bold text-primary">No pending requests</p>
+        <p className="mt-2 max-w-sm text-sm text-muted">
           You&apos;ll see join requests here when someone wants to join your activities
         </p>
         {statusMessage ? (
-          <p className="mt-3 max-w-sm text-sm text-amber-600">{statusMessage}</p>
+          <p className="mt-3 max-w-sm text-sm text-warn">{statusMessage}</p>
         ) : null}
       </div>
     );
@@ -109,7 +109,7 @@ export default function RequestsList({ requests }: RequestsListProps) {
   return (
     <div className="space-y-4">
       {statusMessage ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+        <div className="rounded-2xl border border-line bg-sunsoft px-3 py-2 text-sm text-warn">
           {statusMessage}
         </div>
       ) : null}
