@@ -2,41 +2,116 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Dark Theme (Default) ────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════
+   SyncUp design tokens
+   Warm, editorial, human — cream paper, espresso ink, persimmon
+   accent. Light is the default; dark is a warm espresso variant.
+   Every screen reads these variables, so changing a token here
+   restyles the whole app.
+════════════════════════════════════════════════════════════ */
 :root {
-  --bg: #0a0a0a;
-  --surface: #141414;
-  --border: #1e1e1e;
-  --text-primary: #f0f0f0;
-  --text-muted: #888888;
-  --accent: #2563EB;
-  --input-bg: #111111;
+  /* Surfaces */
+  --bg: #f5ede2;
+  --surface: #fffbf5;
+  --surface-2: #faf1e5;
+  --border: #e8dccb;
+  --border-strong: #d9c8b2;
+  --input-bg: #fbf4ea;
 
-  /* Map-specific */
-  --map-bg: #0f0f0f;
-  --map-grid: rgba(30, 30, 30, 0.6);
+  /* Text */
+  --text-primary: #2b2018;
+  --text-muted: #7b6a5b;
+  --text-faint: #a8998a;
 
-  /* Fonts */
-  --font-body: var(--font-geist-sans), system-ui, sans-serif;
-  --font-heading: var(--font-syne), system-ui, sans-serif;
+  /* Brand */
+  --accent: #e2573a;
+  --accent-hover: #cc4a30;
+  --accent-soft: #fce4d9;
+  --accent-line: #f5c4b0;
+  --accent-ink: #a93c25;
+  --on-accent: #ffffff;
+  --accent-disabled: #f3cdbd;
+
+  /* Primary "ink" buttons (Jamm-style dark pill) */
+  --ink: #2b2018;
+  --on-ink: #fff8ef;
+
+  /* Supporting colours */
+  --sage: #4f7a5e;
+  --sage-soft: #e3efe0;
+  --sage-line: #bcd6bd;
+  --sun: #c98a1b;
+  --sun-soft: #fbebc8;
+  --plum: #7a4a78;
+  --plum-soft: #efe0ee;
+  --danger: #c23b2e;
+  --danger-soft: #fbe3df;
+  --warning: #b9770e;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(80, 52, 30, 0.06), 0 1px 1px rgba(80, 52, 30, 0.04);
+  --shadow-card: 0 1px 2px rgba(80, 52, 30, 0.05), 0 8px 24px rgba(80, 52, 30, 0.07);
+  --shadow-pop: 0 2px 4px rgba(80, 52, 30, 0.08), 0 16px 40px rgba(80, 52, 30, 0.16);
+  --nav-bg: rgba(255, 251, 245, 0.86);
+
+  /* Map */
+  --map-bg: #efe4d4;
+  --map-grid: rgba(120, 90, 60, 0.07);
+
+  /* Shape */
+  --radius-card: 22px;
+  --radius-chip: 999px;
+
+  color-scheme: light;
 }
 
-/* ─── Light Theme ─────────────────────────────────────────── */
-[data-theme="light"] {
-  --bg: #ffffff;
-  --surface: #f5f5f5;
-  --border: #e5e5e5;
-  --text-primary: #0a0a0a;
-  --text-muted: #666666;
-  --accent: #2563EB;
-  --input-bg: #f9f9f9;
+/* ─── Dark (warm espresso) ────────────────────────────────── */
+[data-theme="dark"] {
+  --bg: #16110d;
+  --surface: #211a14;
+  --surface-2: #2a2119;
+  --border: #382c22;
+  --border-strong: #4a3b2e;
+  --input-bg: #1b150f;
 
-  /* Map-specific */
-  --map-bg: #f0f0f0;
-  --map-grid: rgba(180, 180, 180, 0.5);
+  --text-primary: #f6ecdd;
+  --text-muted: #b09c86;
+  --text-faint: #7c6a58;
+
+  --accent: #f0714f;
+  --accent-hover: #ff8564;
+  --accent-soft: rgba(240, 113, 79, 0.16);
+  --accent-line: rgba(240, 113, 79, 0.34);
+  --accent-ink: #ffab92;
+  --on-accent: #1a0f0a;
+  --accent-disabled: rgba(240, 113, 79, 0.25);
+
+  --ink: #f6ecdd;
+  --on-ink: #16110d;
+
+  --sage: #86b896;
+  --sage-soft: rgba(134, 184, 150, 0.16);
+  --sage-line: rgba(134, 184, 150, 0.34);
+  --sun: #f0b955;
+  --sun-soft: rgba(240, 185, 85, 0.16);
+  --plum: #d9a4d6;
+  --plum-soft: rgba(217, 164, 214, 0.16);
+  --danger: #ff7b6b;
+  --danger-soft: rgba(255, 123, 107, 0.14);
+  --warning: #f0b955;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.5);
+  --nav-bg: rgba(33, 26, 20, 0.86);
+
+  --map-bg: #1d1610;
+  --map-grid: rgba(255, 220, 180, 0.05);
+
+  color-scheme: dark;
 }
 
-/* ─── Base Reset ────────────────────────────────────────────── */
+/* ─── Base reset ──────────────────────────────────────────── */
 *,
 *::before,
 *::after {
@@ -47,34 +122,54 @@
 
 html {
   background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
+  /* next/font defines --font-geist-sans / --font-fraunces on <body>, so the
+     aliases must be declared here (not on :root) or they resolve to nothing
+     and every screen silently falls back to the system font. */
+  --font-body: var(--font-geist-sans), system-ui, sans-serif;
+  --font-heading: var(--font-fraunces), Georgia, "Times New Roman", serif;
+
   display: flex;
   justify-content: center;
   background: var(--bg);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 14px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   min-height: 100vh;
   overflow-x: hidden;
-  /* Smooth theme transition */
-  transition: background 0.2s ease, color 0.2s ease;
 }
 
-/* ─── Mobile-first App Shell ─────────────────────────────────
-   The entire app lives in a 430 px column centred on desktop.
-   The area outside that column stays var(--bg) always.
+/* ─── Mobile-first app shell ─────────────────────────────────
+   The whole app lives in a 430px column centred on desktop. The
+   area outside that column is a slightly deeper cream so the
+   "phone" reads as an object on a desk.
 ──────────────────────────────────────────────────────────────── */
 .app-shell {
   width: 100%;
   max-width: 430px;
   min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
   background: var(--bg);
   flex-shrink: 0;
-  transition: background 0.2s ease;
+}
+
+@media (min-width: 480px) {
+  html,
+  body {
+    background: color-mix(in srgb, var(--bg) 88%, #8a6a45);
+  }
+  .app-shell {
+    box-shadow: 0 0 0 1px var(--border), 0 30px 80px rgba(80, 52, 30, 0.12);
+  }
 }
 
 /* ─── Typography helpers ──────────────────────────────────── */
@@ -86,10 +181,19 @@ body {
   font-family: var(--font-body);
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
 .label-upper {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -104,14 +208,194 @@ body {
   scrollbar-width: none;
 }
 
-/* ─── Smooth transitions for interactive elements ─────────── */
+/* ─── Interaction ─────────────────────────────────────────────
+   Only animate cheap properties (never `all`) so taps feel
+   instant even on mid-range Android.
+──────────────────────────────────────────────────────────────── */
 button,
 a {
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
 }
 
-/* ─── Input placeholder colour ───────────────────────────── */
+button {
+  font-family: inherit;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  font-family: var(--font-body);
+}
+
 ::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* ─── Reusable pieces ─────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-chip);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   color: var(--text-muted);
-  opacity: 0.7;
+}
+
+/* ─── Page transition + skeletons ─────────────────────────── */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The route wrapper must span the body so the 430px .app-shell inside it
+   keeps resolving `width: 100%` against the viewport, not its own content. */
+.page-enter {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  animation: page-in 0.18s ease-out both;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -240px 0;
+  }
+  100% {
+    background-position: 240px 0;
+  }
+}
+
+.skeleton {
+  background-color: var(--surface-2);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0,
+    color-mix(in srgb, var(--surface) 75%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 240px 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.3s ease-in-out infinite;
+  border-radius: 14px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ─── Leaflet: warm the tiles, restyle chrome ─────────────── */
+.leaflet-container {
+  background: var(--map-bg);
+  font-family: var(--font-body);
+}
+
+.leaflet-tile-pane {
+  filter: sepia(0.28) saturate(0.85) hue-rotate(-8deg) brightness(1.02) contrast(0.96);
+}
+
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(0.92) hue-rotate(180deg) sepia(0.35) saturate(0.7) brightness(0.85) contrast(0.95);
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent) !important;
+  color: var(--text-muted) !important;
+  font-size: 9px !important;
+  border-radius: 8px 0 0 0;
+}
+
+.leaflet-control-attribution a {
+  color: var(--text-muted) !important;
+}
+
+.leaflet-control-zoom {
+  display: none;
+}
+
+/* SyncUp map pin */
+.syncup-pin {
+  background: transparent;
+  border: none;
+}
+
+.syncup-pin__bubble {
+  width: 38px;
+  height: 38px;
+  border-radius: 50% 50% 50% 8px;
+  transform: rotate(-45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid var(--surface);
+  box-shadow: 0 6px 14px rgba(60, 36, 18, 0.32);
+  transition: transform 0.15s ease;
+}
+
+.syncup-pin__emoji {
+  transform: rotate(45deg);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.syncup-pin--selected .syncup-pin__bubble {
+  transform: rotate(-45deg) scale(1.18);
 }

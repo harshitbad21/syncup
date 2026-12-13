@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { CircleMarker, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 
 type ActivityMapItem = {
@@ -9,6 +10,10 @@ type ActivityMapItem = {
   latitude: number;
   longitude: number;
   title: string;
+  /** Emoji shown inside the pin */
+  emoji?: string;
+  /** Pin fill colour (any CSS colour / var()) */
+  color?: string;
 };
 
 type ActivityMapProps = {
@@ -20,16 +25,24 @@ type ActivityMapProps = {
 
 const defaultCenter: [number, number] = [20.5937, 78.9629];
 
-const markerIcon = L.icon({
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  iconRetinaUrl:
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
-});
+// Pins are drawn with CSS (see .syncup-pin in globals.css) instead of loading
+// three marker images from a CDN, so the map paints without extra requests.
+const iconCache = new Map<string, L.DivIcon>();
+
+function getPinIcon(emoji: string, color: string, selected: boolean): L.DivIcon {
+  const key = `${emoji}|${color}|${selected ? 1 : 0}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const icon = L.divIcon({
+    className: `syncup-pin${selected ? " syncup-pin--selected" : ""}`,
+    html: `<div class="syncup-pin__bubble" style="background:${color}"><span class="syncup-pin__emoji">${emoji}</span></div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 38],
+  });
+  iconCache.set(key, icon);
+  return icon;
+}
 
 function hasValidCoords(activity: ActivityMapItem): boolean {
   return (
@@ -70,8 +83,10 @@ function MapViewport({
       activities.map((activity) => [activity.latitude, activity.longitude] as [number, number])
     );
 
+    // Extra top padding keeps pins clear of the floating search + filters.
     map.fitBounds(bounds, {
-      padding: [36, 36],
+      paddingTopLeft: [40, 210],
+      paddingBottomRight: [40, 60],
       animate: false,
     });
   }, [activities, map, userCoords]);
@@ -99,6 +114,7 @@ export default function ActivityMap({
       center={center}
       zoom={13}
       scrollWheelZoom
+      zoomControl={false}
       style={{ width: "100%", height: "100%" }}
       className="z-0"
     >
@@ -114,9 +130,9 @@ export default function ActivityMap({
           center={[selectedActivity.latitude, selectedActivity.longitude]}
           radius={18}
           pathOptions={{
-            color: "#2563eb",
-            fillColor: "#60a5fa",
-            fillOpacity: 0.2,
+            color: "#e2573a",
+            fillColor: "#e2573a",
+            fillOpacity: 0.16,
             weight: 2,
           }}
         />
@@ -128,8 +144,8 @@ export default function ActivityMap({
             center={[userCoords.lat, userCoords.lng]}
             radius={16}
             pathOptions={{
-              color: "#0284c7",
-              fillColor: "#7dd3fc",
+              color: "#4f7a5e",
+              fillColor: "#4f7a5e",
               fillOpacity: 0.14,
               weight: 1.5,
             }}
@@ -138,10 +154,10 @@ export default function ActivityMap({
             center={[userCoords.lat, userCoords.lng]}
             radius={6}
             pathOptions={{
-              color: "#0369a1",
-              fillColor: "#0ea5e9",
-              fillOpacity: 0.85,
-              weight: 1.5,
+              color: "#ffffff",
+              fillColor: "#4f7a5e",
+              fillOpacity: 1,
+              weight: 2.5,
             }}
           />
         </>
@@ -151,14 +167,18 @@ export default function ActivityMap({
         <Marker
           key={activity.id}
           position={[activity.latitude, activity.longitude]}
-          icon={markerIcon}
+          icon={getPinIcon(
+            activity.emoji ?? "✨",
+            activity.color ?? "#e2573a",
+            selectedActivityId === activity.id
+          )}
           zIndexOffset={selectedActivityId === activity.id ? 500 : 0}
           eventHandlers={{
             click: () => {
               onMarkerClick?.(activity.id);
             },
           }}
-          opacity={selectedActivityId && selectedActivityId !== activity.id ? 0.6 : 1}
+          opacity={selectedActivityId && selectedActivityId !== activity.id ? 0.7 : 1}
         />
       ))}
     </MapContainer>

@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth-context";
+import PageSkeleton from "./PageSkeleton";
 
 interface Props {
   children: ReactNode;
@@ -11,7 +12,7 @@ interface Props {
 
 /**
  * Wraps any page that requires authentication.
- * - While auth is loading → shows a minimal dark spinner
+ * - While auth is loading → shows the shared page skeleton
  * - No session → silently redirects to /login
  * - Session present → renders children normally
  */
@@ -45,7 +46,9 @@ export default function ProtectedPage({
     }
   }, [allowIncompleteProfile, loading, pathname, profileComplete, profileLoading, router, session]);
 
-  // Show a centered loading dot while we're waiting for the auth response
+  // Waiting for the first auth/profile response (or a redirect): paint the
+  // shared skeleton rather than a blank screen. After the first load this
+  // never shows again, because auth state lives above the pages.
   const waitingForRedirect =
     !!session &&
     !loading &&
@@ -54,55 +57,7 @@ export default function ProtectedPage({
       (profileComplete && pathname === onboardingPath));
 
   if (loading || !session || profileLoading || waitingForRedirect) {
-    return (
-      <div
-        className="app-shell"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "16px",
-          }}
-        >
-          {/* Pulsing brand dot */}
-          <div
-            style={{
-              width: "12px",
-              height: "12px",
-              borderRadius: "50%",
-              background: "var(--accent)",
-              animation: "pulse 1.2s ease-in-out infinite",
-            }}
-          />
-          <p
-            style={{
-              color: "var(--text-muted)",
-              fontSize: "12px",
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-            }}
-          >
-            Loading…
-          </p>
-        </div>
-
-        {/* Inline keyframe — avoids needing a separate CSS file */}
-        <style>{`
-          @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50%       { opacity: 0.3; transform: scale(0.75); }
-          }
-        `}</style>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   return <>{children}</>;
