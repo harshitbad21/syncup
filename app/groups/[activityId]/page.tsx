@@ -294,7 +294,7 @@ export default function ActivityGroupChatPage() {
           style={{
             padding: "22px 20px 18px",
             borderBottom: "1px solid var(--border)",
-            background: "rgba(250,247,240,0.92)",
+            background: "var(--nav-bg)",
             backdropFilter: "blur(12px)",
             position: "sticky",
             top: 0,

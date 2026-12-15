@@ -126,20 +126,25 @@ export async function getPendingJoinRequests(
     }, {});
   }
 
-  return pendingRequests.map((request) => {
+  const result: PendingJoinRequest[] = [];
+
+  for (const request of pendingRequests) {
     const requester = getSingleRelation(request.profiles);
     const activity = getSingleRelation(request.activities);
 
+    // One orphaned row (e.g. a requester without a profile) must not hide every other request.
     if (!requester || !activity) {
-      throw new Error("Pending join request is missing related profile or activity data.");
+      console.warn("Skipping join request with missing profile or activity:", request.id);
+      continue;
     }
 
     const activityExpiresAtMs = new Date(activity.expires_at).getTime();
     const isFinished =
       !activity.is_active ||
       (!Number.isNaN(activityExpiresAtMs) && activityExpiresAtMs <= Date.now());
+    const approvedCount = approvedCountByActivity[activity.id] ?? 0;
 
-    return {
+    result.push({
       id: request.id,
       status: request.status,
       created_at: request.created_at,
@@ -155,9 +160,11 @@ export async function getPendingJoinRequests(
         is_active: activity.is_active,
         is_finished: isFinished,
         max_participants: activity.max_participants,
-        approved_requests_count: approvedCountByActivity[activity.id] ?? 0,
-        is_full: (approvedCountByActivity[activity.id] ?? 0) >= activity.max_participants,
+        approved_requests_count: approvedCount,
+        is_full: approvedCount >= activity.max_participants,
       },
-    };
-  });
+    });
+  }
+
+  return result;
 }

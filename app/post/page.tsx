@@ -261,6 +261,7 @@ export default function PostPage() {
   /* ── Submit ───────────────────────────────────────────────── */
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || showToast) return;
     if (!customTitle.trim() || !isTitleValid(customTitle)) {
       setSubmitError("Please enter a title (3–120 characters).");
       return;

@@ -109,6 +109,8 @@ export default function MapPage() {
   const [requestingId, setRequestingId] = useState<string | null>(null);
   const [requestedIds, setRequestedIds] = useState<Record<string, true>>({});
   const [requestErrors, setRequestErrors] = useState<Record<string, string>>({});
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   /* ── Geolocation on mount ──────────────────────────────── */
@@ -147,6 +149,7 @@ export default function MapPage() {
     const fetchMapData = async () => {
       // Stale-while-revalidate: only show the loading state when we have nothing cached.
       if (activitiesCache === null) setLoading(true);
+      setLoadFailed(false);
 
       const nowIso = new Date().toISOString();
       const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -173,7 +176,8 @@ export default function MapPage() {
           hint: (activitiesError as any).hint,
           code: (activitiesError as any).code,
         });
-        setActivities([]);
+        // Keep whatever we already have on screen; just flag the failure.
+        setLoadFailed(true);
         setLoading(false);
         return;
       }
@@ -216,13 +220,20 @@ export default function MapPage() {
       setLoading(false);
     };
 
-    fetchMapData();
+    fetchMapData().catch((err) => {
+      if (cancelled) return;
+      console.error("[SyncUp] Map fetch threw", err);
+      setLoadFailed(true);
+      setLoading(false);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   /* ── Preload pending join requests for current user ─────── */
+  const activityIdsKey = useMemo(() => activities.map((a) => a.id).sort().join(","), [activities]);
+
   useEffect(() => {
     if (!user || activities.length === 0) {
       setRequestedIds({});
@@ -238,7 +249,7 @@ export default function MapPage() {
         .from("join_requests")
         .select("activity_id")
         .eq("requester_id", user.id)
-        .eq("status", "pending")
+        .in("status", ["pending", "approved"])
         .in("activity_id", activityIds);
 
       if (cancelled) return;
@@ -266,7 +277,7 @@ export default function MapPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, activities]);
+  }, [user, activityIdsKey]);
 
   async function handleRequestToJoin(activityId: string) {
     if (!user || requestingId === activityId || requestedIds[activityId]) return;
@@ -560,7 +571,7 @@ export default function MapPage() {
           </div>
 
           {/* Empty state on the map */}
-          {!loading && filtered.length === 0 && (
+          {!loading && filtered.length === 0 && !loadFailed && (
             <div
               style={{
                 position: "absolute",
@@ -660,9 +671,24 @@ export default function MapPage() {
               ))}
             </div>
           ) : filtered.length === 0 ? (
+            loadFailed ? (
+              <div style={{ textAlign: "center", padding: "8px 24px" }}>
+                <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+                  Couldn&apos;t load plans. Check your connection and try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((k) => k + 1)}
+                  style={{ marginTop: "10px", background: "var(--ink)", color: "var(--on-ink)", border: "none", borderRadius: "999px", padding: "9px 18px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
             <p style={{ color: "var(--text-muted)", fontSize: "13px", textAlign: "center", padding: "8px 24px" }}>
               No activities match these filters. Try widening the distance or clearing the search.
             </p>
+            )
           ) : (
             <div
               className="hide-scrollbar"
