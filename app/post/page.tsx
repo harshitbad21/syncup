@@ -9,7 +9,7 @@ import { createClient } from "../lib/supabase";
 /* ─── Static data ────────────────────────────────────────────── */
 const modes = [
   { id: "spark", icon: "⚡", label: "Spark" },
-  { id: "plan",  icon: "🗓", label: "Plan"  },
+  { id: "plan",  icon: "📅", label: "Plan"  },
   { id: "trip",  icon: "✈️", label: "Trip"  },
 ];
 

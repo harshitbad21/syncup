@@ -16,11 +16,13 @@ type GroupRow = {
         id: string;
         title: string | null;
         host_id: string;
+        activity_type?: string | null;
       }
     | {
         id: string;
         title: string | null;
         host_id: string;
+        activity_type?: string | null;
       }[]
     | null;
 };
@@ -34,6 +36,12 @@ type GroupListItem = {
   title: string;
   participantCount: number;
   lastActivityLabel: string;
+  emoji: string;
+};
+
+const TYPE_EMOJI: Record<string, string> = {
+  smoke: "🚬", coffee: "☕", drinks: "🍺", club: "🎵", trek: "🥾", sports: "🏸",
+  food: "🍕", movie: "🎬", walk: "🚶", gaming: "🎮", other: "✨",
 };
 
 function getSingleRelation<T>(value: T | T[] | null): T | null {
@@ -60,7 +68,7 @@ export default function GroupsPage() {
 
       const { data: chatRows, error: chatError } = await supabase
         .from("activity_chats")
-        .select("activity_id, created_at, activities!left(id, title, host_id)")
+        .select("activity_id, created_at, activities!left(id, title, host_id, activity_type)")
         .order("created_at", { ascending: false });
 
       if (cancelled) {
@@ -116,6 +124,7 @@ export default function GroupsPage() {
             title: activity?.title?.trim() || "Untitled activity",
             participantCount: (approvedCountByActivity[row.activity_id] ?? 0) + 1,
             lastActivityLabel: "Just now",
+            emoji: TYPE_EMOJI[activity?.activity_type ?? ""] ?? "💬",
           } satisfies GroupListItem;
         })
         .filter((value): value is GroupListItem => value !== null);
@@ -314,7 +323,7 @@ export default function GroupsPage() {
                           flexShrink: 0,
                         }}
                       >
-                        👥
+                        {group.emoji}
                       </div>
                     </div>
                   </article>

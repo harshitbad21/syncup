@@ -242,7 +242,9 @@ select {
   font-family: var(--font-body);
 }
 
-::placeholder {
+::placeholder,
+input::placeholder,
+textarea::placeholder {
   color: var(--text-faint);
   opacity: 1;
 }
