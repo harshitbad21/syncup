@@ -112,21 +112,42 @@ export default function LoginPage() {
       }}
     >
       {/* ── Logo ──────────────────────────────────────────── */}
-      <div style={{ textAlign: "center", marginBottom: "36px" }}>
-        <div style={{ fontSize: "40px", marginBottom: "10px" }}>🌐</div>
+      <div style={{ textAlign: "center", marginBottom: "32px" }}>
+        <div
+          aria-hidden
+          style={{
+            width: "64px",
+            height: "64px",
+            margin: "0 auto 18px",
+            borderRadius: "22px",
+            background: "var(--accent)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 12px 28px rgba(226, 87, 58, 0.35)",
+            transform: "rotate(-6deg)",
+          }}
+        >
+          <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+            <circle cx="13" cy="17" r="8" fill="#fff" fillOpacity="0.95" />
+            <circle cx="21" cy="17" r="8" stroke="#fff" strokeWidth="2.6" />
+          </svg>
+        </div>
         <h1
           style={{
-            fontFamily: "var(--font-heading)",
-            fontSize: "30px",
+            fontSize: "40px",
+            lineHeight: 1,
             fontWeight: 800,
             color: "var(--text-primary)",
-            letterSpacing: "-0.02em",
+            letterSpacing: "-0.03em",
           }}
         >
           SyncUp
         </h1>
-        <p style={{ color: "var(--text-muted)", fontSize: "13px", marginTop: "6px" }}>
-          Spontaneous. Hyper-local. Real.
+        <p style={{ color: "var(--text-muted)", fontSize: "15px", marginTop: "10px", lineHeight: 1.5 }}>
+          Find someone to do something with,
+          <br />
+          <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>right now</span>.
         </p>
       </div>
 
@@ -136,12 +157,12 @@ export default function LoginPage() {
           width: "100%",
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: "20px",
-          padding: "28px 20px",
+          borderRadius: "28px",
+          padding: "26px 20px",
           display: "flex",
           flexDirection: "column",
           gap: "20px",
-          transition: "all 0.2s ease",
+          boxShadow: "var(--shadow-card)",
         }}
       >
         {/* ── Email section (always visible) ───────────────── */}
@@ -166,14 +187,14 @@ export default function LoginPage() {
                   width: "100%",
                   background: codeSent ? "var(--bg)" : "var(--input-bg)",
                   border: "1px solid var(--border)",
-                  borderRadius: "12px",
+                  borderRadius: "16px",
                   padding: "14px 16px",
                   color: codeSent ? "var(--text-muted)" : "var(--text-primary)",
                   fontSize: "15px",
                   fontFamily: "var(--font-body)",
                   outline: "none",
                   cursor: codeSent ? "default" : "text",
-                  transition: "all 0.2s ease",
+                  transition: "background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s ease",
                 }}
                 onFocus={(e) => {
                   if (!codeSent) e.target.style.borderColor = "var(--accent)";
@@ -198,7 +219,7 @@ export default function LoginPage() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  background: "rgba(37,99,235,0.08)",
+                  background: "var(--accent-soft)",
                   border: "1px solid var(--accent)",
                   borderRadius: "12px",
                   padding: "12px 16px",
@@ -286,7 +307,7 @@ export default function LoginPage() {
                     }}
                     onFocus={(e) => {
                       e.target.style.borderColor = "var(--accent)";
-                      e.target.style.boxShadow   = "0 0 0 3px rgba(37,99,235,0.15)";
+                      e.target.style.boxShadow   = "0 0 0 3px var(--accent-soft)";
                     }}
                     onBlur={(e) => {
                       e.target.style.borderColor = "var(--border)";
@@ -334,11 +355,11 @@ function ErrorBanner({ message }: { message: string }) {
   return (
     <div
       style={{
-        background: "rgba(220,38,38,0.08)",
-        border: "1px solid #dc2626",
+        background: "var(--danger-soft)",
+        border: "1px solid var(--danger)",
         borderRadius: "10px",
         padding: "10px 14px",
-        color: "#fca5a5",
+        color: "var(--danger)",
         fontSize: "12px",
         display: "flex",
         gap: "8px",
@@ -358,8 +379,8 @@ function Spinner() {
         display: "inline-block",
         width: "15px",
         height: "15px",
-        border: "2px solid rgba(255,255,255,0.35)",
-        borderTopColor: "#fff",
+        border: "2px solid currentColor",
+        borderTopColor: "transparent",
         borderRadius: "50%",
         animation: "spin 0.7s linear infinite",
         flexShrink: 0,
@@ -372,20 +393,18 @@ function primaryBtnStyle(disabled: boolean): React.CSSProperties {
   return {
     width: "100%",
     padding: "15px",
-    background: disabled ? "var(--surface)" : "var(--accent)",
-    color: disabled ? "var(--text-muted)" : "#fff",
+    background: disabled ? "var(--surface-2)" : "var(--ink)",
+    color: disabled ? "var(--text-faint)" : "var(--on-ink)",
     border: "1px solid",
-    borderColor: disabled ? "var(--border)" : "var(--accent)",
-    borderRadius: "12px",
+    borderColor: disabled ? "var(--border)" : "var(--ink)",
+    borderRadius: "999px",
     fontSize: "15px",
     fontWeight: 700,
-    fontFamily: "var(--font-heading)",
+    fontFamily: "var(--font-body)",
     cursor: disabled ? "not-allowed" : "pointer",
-    letterSpacing: "0.02em",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     gap: "8px",
-    transition: "all 0.2s ease",
   };
 }

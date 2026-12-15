@@ -4,11 +4,11 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useCallback,
   type ReactNode,
 } from "react";
-import { usePathname } from "next/navigation";
 import { User, Session } from "@supabase/supabase-js";
 import { fetchProfileByUserId, isProfileComplete, type ProfileRecord } from "./profile";
 import { createClient } from "./supabase";
@@ -40,36 +40,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser]       = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const pathname              = usePathname();
+  // Which user id the current `profile` state was fetched for. `profileLoading`
+  // is derived from this, so there is never a render where a signed-in user
+  // looks "profile not loaded, but not loading either", which would send a hard
+  // reload of /groups, /post or /profile through onboarding.
+  const [profileFetchedFor, setProfileFetchedFor] = useState<string | null>(null);
+  const profileRef = useRef<ProfileRecord | null>(null);
 
+  // Only touch React state when the session actually changed. Token refreshes
+  // and re-reads of the same session hand us a fresh object every time, which
+  // used to re-render the whole app (and re-fetch the profile) on every route.
   const handleSession = useCallback((s: Session | null) => {
-    setSession(s);
-    setUser(s?.user ?? null);
+    setSession((prev) => {
+      if (
+        prev?.access_token === s?.access_token &&
+        prev?.user?.id === s?.user?.id
+      ) {
+        return prev;
+      }
+      return s;
+    });
+    setUser((prev) => {
+      const next = s?.user ?? null;
+      return prev?.id === next?.id ? prev : next;
+    });
   }, []);
 
+  /**
+   * Fetch the signed-in user's profile. Refreshes are silent: the current
+   * profile stays on screen and is swapped when the new one arrives.
+   */
   const refreshProfile = useCallback(async () => {
     const supabase = createClient();
-    const currentUserId = supabase.auth.getUser
-      ? (await supabase.auth.getUser()).data.user?.id ?? null
-      : null;
+    // getSession reads the local cookie/storage; no network round trip.
+    const { data } = await supabase.auth.getSession();
+    const currentUserId = data.session?.user?.id ?? null;
 
     if (!currentUserId) {
+      profileRef.current = null;
       setProfile(null);
-      setProfileLoading(false);
+      setProfileFetchedFor(null);
       return;
     }
 
-    setProfileLoading(true);
-
     try {
       const nextProfile = await fetchProfileByUserId(supabase, currentUserId);
+      profileRef.current = nextProfile;
       setProfile(nextProfile);
     } catch (error) {
       console.error("[SyncUp] Failed to fetch profile", error);
-      setProfile(null);
+      if (profileRef.current?.id !== currentUserId) {
+        profileRef.current = null;
+        setProfile(null);
+      }
     } finally {
-      setProfileLoading(false);
+      setProfileFetchedFor(currentUserId);
     }
   }, []);
 
@@ -90,28 +115,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    return () => listener.subscription.unsubscribe();
+    // 3️⃣  Re-sync when the tab regains focus, in case the middleware refreshed
+    //     the auth cookies while this tab was in the background. This replaces
+    //     the old "re-read the session on every navigation" effect.
+    const resync = () => {
+      if (document.visibilityState !== "visible") return;
+      supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
+        handleSession(data.session);
+      });
+    };
+    document.addEventListener("visibilitychange", resync);
+
+    return () => {
+      listener.subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", resync);
+    };
   }, [handleSession]);
 
-  // Refresh session on client-side route transitions so auth state stays in sync
-  // even when cookies are updated by other requests.
+  // Load the profile once per signed-in user, not once per page visit.
+  const userId = user?.id ?? null;
   useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
-      handleSession(data.session);
-    });
-  }, [pathname, handleSession]);
-
-  useEffect(() => {
-    if (!user) {
+    if (!userId) {
+      profileRef.current = null;
       setProfile(null);
-      setProfileLoading(false);
+      setProfileFetchedFor(null);
       return;
     }
 
-    refreshProfile();
-  }, [user, pathname, refreshProfile]);
+    if (profileRef.current && profileRef.current.id !== userId) {
+      // A different account signed in: don't show the previous user's profile.
+      profileRef.current = null;
+      setProfile(null);
+    }
 
+    refreshProfile();
+  }, [userId, refreshProfile]);
+
+  const profileLoading = !!userId && profileFetchedFor !== userId;
   const profileComplete = isProfileComplete(profile);
 
   return (

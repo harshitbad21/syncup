@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import BottomNav from "@/app/components/BottomNav";
 import ProtectedPage from "@/app/components/ProtectedPage";
 import { createClient } from "@/app/lib/supabase";
+import { useAuth } from "@/app/lib/auth-context";
 
-const PAGE_BG = "#FAF7F0";
+const PAGE_BG = "var(--bg)";
 
 type GroupRow = {
   activity_id: string | null;
@@ -17,11 +17,13 @@ type GroupRow = {
         id: string;
         title: string | null;
         host_id: string;
+        activity_type?: string | null;
       }
     | {
         id: string;
         title: string | null;
         host_id: string;
+        activity_type?: string | null;
       }[]
     | null;
 };
@@ -35,6 +37,13 @@ type GroupListItem = {
   title: string;
   participantCount: number;
   lastActivityLabel: string;
+  emoji: string;
+  isHost: boolean;
+};
+
+const TYPE_EMOJI: Record<string, string> = {
+  smoke: "🚬", coffee: "☕", drinks: "🍺", club: "🎵", trek: "🥾", sports: "🏸",
+  food: "🍕", movie: "🎬", walk: "🚶", gaming: "🎮", other: "✨",
 };
 
 function getSingleRelation<T>(value: T | T[] | null): T | null {
@@ -46,6 +55,7 @@ function getSingleRelation<T>(value: T | T[] | null): T | null {
 }
 
 export default function GroupsPage() {
+  const { user } = useAuth();
   const [groups, setGroups] = useState<GroupListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +71,7 @@ export default function GroupsPage() {
 
       const { data: chatRows, error: chatError } = await supabase
         .from("activity_chats")
-        .select("activity_id, created_at, activities!left(id, title, host_id)")
+        .select("activity_id, created_at, activities!left(id, title, host_id, activity_type)")
         .order("created_at", { ascending: false });
 
       if (cancelled) {
@@ -117,6 +127,8 @@ export default function GroupsPage() {
             title: activity?.title?.trim() || "Untitled activity",
             participantCount: (approvedCountByActivity[row.activity_id] ?? 0) + 1,
             lastActivityLabel: "Just now",
+            emoji: TYPE_EMOJI[activity?.activity_type ?? ""] ?? "💬",
+            isHost: !!activity && activity.host_id === user?.id,
           } satisfies GroupListItem;
         })
         .filter((value): value is GroupListItem => value !== null);
@@ -132,7 +144,7 @@ export default function GroupsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.id]);
 
   return (
     <ProtectedPage>
@@ -154,7 +166,7 @@ export default function GroupsPage() {
           <div style={{ marginBottom: "24px" }}>
             <p
               style={{
-                color: "#B07C67",
+                color: "var(--accent)",
                 fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.12em",
@@ -166,7 +178,7 @@ export default function GroupsPage() {
             <h1
               style={{
                 marginTop: "10px",
-                color: "#2F241F",
+                color: "var(--text-primary)",
                 fontSize: "32px",
                 lineHeight: 1.05,
                 fontWeight: 800,
@@ -178,7 +190,7 @@ export default function GroupsPage() {
             <p
               style={{
                 marginTop: "10px",
-                color: "#6E5C53",
+                color: "var(--text-muted)",
                 fontSize: "14px",
                 lineHeight: 1.6,
               }}
@@ -190,27 +202,16 @@ export default function GroupsPage() {
           {loading ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {[1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  style={{
-                    minHeight: "92px",
-                    borderRadius: "24px",
-                    border: "1px solid #E6D7CC",
-                    background: "#FFFDFC",
-                    opacity: 0.65,
-                    animation: "pulse 1.4s ease-in-out infinite",
-                  }}
-                />
+                <div key={item} className="skeleton" style={{ height: "82px", borderRadius: "24px" }} />
               ))}
-              <style>{`@keyframes pulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 0.35; } }`}</style>
             </div>
           ) : error ? (
             <div
               style={{
                 borderRadius: "24px",
-                border: "1px solid #F4B8C7",
-                background: "#FDE8EC",
-                color: "#A64D71",
+                border: "1px solid var(--accent-line)",
+                background: "var(--accent-soft)",
+                color: "var(--accent-ink)",
                 padding: "16px 18px",
                 lineHeight: 1.5,
               }}
@@ -226,7 +227,7 @@ export default function GroupsPage() {
                 alignItems: "center",
                 textAlign: "center",
                 gap: "12px",
-                color: "#6E5C53",
+                color: "var(--text-muted)",
               }}
             >
               <div
@@ -234,7 +235,7 @@ export default function GroupsPage() {
                   width: "72px",
                   height: "72px",
                   borderRadius: "24px",
-                  background: "#F6DFE7",
+                  background: "var(--accent-soft)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -244,13 +245,28 @@ export default function GroupsPage() {
                 💬
               </div>
               <div>
-                <p style={{ color: "#2F241F", fontSize: "18px", fontWeight: 700 }}>
+                <p style={{ color: "var(--text-primary)", fontSize: "18px", fontWeight: 700 }}>
                   No active groups yet
                 </p>
                 <p style={{ marginTop: "6px", fontSize: "14px", lineHeight: 1.6 }}>
                   When someone is accepted into an activity, the group chat will show up here.
                 </p>
               </div>
+              <Link
+                href="/"
+                style={{
+                  marginTop: "4px",
+                  background: "var(--ink)",
+                  color: "var(--on-ink)",
+                  textDecoration: "none",
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  borderRadius: "999px",
+                  padding: "12px 20px",
+                }}
+              >
+                Find a plan to join
+              </Link>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -264,60 +280,67 @@ export default function GroupsPage() {
                   }}
                 >
                   <article
+                    className="card"
                     style={{
-                      borderRadius: "28px",
-                      border: "1px solid #E6D7CC",
-                      background: "#FFFDFC",
-                      padding: "18px 18px 16px",
-                      boxShadow: "0 12px 30px rgba(134, 92, 75, 0.08)",
+                      borderRadius: "24px",
+                      padding: "14px 16px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "14px",
                     }}
                   >
                     <div
+                      aria-hidden="true"
                       style={{
+                        width: "52px",
+                        height: "52px",
+                        borderRadius: "18px",
+                        background: "var(--accent-soft)",
                         display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: "space-between",
-                        gap: "12px",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "24px",
+                        flexShrink: 0,
                       }}
                     >
-                      <div>
-                        <p
-                          style={{
-                            color: "#2F241F",
-                            fontSize: "16px",
-                            fontWeight: 700,
-                            lineHeight: 1.35,
-                          }}
-                        >
-                          {group.title}
-                        </p>
-                        <p
-                          style={{
-                            marginTop: "8px",
-                            color: "#8B766A",
-                            fontSize: "13px",
-                          }}
-                        >
-                          {group.participantCount} participant
-                          {group.participantCount === 1 ? "" : "s"} · {group.lastActivityLabel}
-                        </p>
-                      </div>
-                      <div
+                      {group.emoji}
+                    </div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <p
+                        className="font-heading"
                         style={{
-                          width: "44px",
-                          height: "44px",
-                          borderRadius: "16px",
-                          background: "#F6DFE7",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "20px",
-                          flexShrink: 0,
+                          color: "var(--text-primary)",
+                          fontSize: "17px",
+                          fontWeight: 700,
+                          lineHeight: 1.25,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
-                        👥
+                        {group.title}
+                      </p>
+                      <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span
+                          className="pill"
+                          style={{
+                            background: group.isHost ? "var(--ink)" : "var(--sage-soft)",
+                            color: group.isHost ? "var(--on-ink)" : "var(--sage)",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            padding: "3px 9px",
+                          }}
+                        >
+                          {group.isHost ? "Hosting" : "Joined"}
+                        </span>
+                        <span style={{ color: "var(--text-muted)", fontSize: "12.5px" }}>
+                          {group.participantCount} {group.participantCount === 1 ? "person" : "people"}
+                        </span>
                       </div>
                     </div>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ color: "var(--text-faint)", flexShrink: 0 }}>
+                      <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </article>
                 </Link>
               ))}
@@ -325,7 +348,6 @@ export default function GroupsPage() {
           )}
         </div>
 
-        <BottomNav />
       </div>
     </ProtectedPage>
   );

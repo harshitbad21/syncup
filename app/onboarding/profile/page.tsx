@@ -16,8 +16,8 @@ import { useAuth } from "@/app/lib/auth-context";
 import { getProfileDisplayName } from "@/app/lib/profile";
 import { createClient } from "@/app/lib/supabase";
 
-const PAGE_BG = "#FAF7F2";
-const CTA_PINK = "#E77FA2";
+const PAGE_BG = "var(--bg)";
+const CTA_PINK = "var(--accent)";
 const BIO_MIN_LENGTH = 10;
 const BIO_MAX_LENGTH = 150;
 const FIRST_NAME_MIN_LENGTH = 2;
@@ -235,7 +235,7 @@ export default function OnboardingProfilePage() {
           <div style={{ marginBottom: "24px" }}>
             <p
               style={{
-                color: "#B07C67",
+                color: "var(--accent)",
                 fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.12em",
@@ -247,7 +247,7 @@ export default function OnboardingProfilePage() {
             <h1
               style={{
                 marginTop: "10px",
-                color: "#2F241F",
+                color: "var(--text-primary)",
                 fontSize: "32px",
                 lineHeight: 1.05,
                 fontWeight: 800,
@@ -259,7 +259,7 @@ export default function OnboardingProfilePage() {
             <p
               style={{
                 marginTop: "10px",
-                color: "#6E5C53",
+                color: "var(--text-muted)",
                 fontSize: "14px",
                 lineHeight: 1.6,
               }}
@@ -281,9 +281,9 @@ export default function OnboardingProfilePage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               style={{
-                border: "1px solid #E6D7CC",
+                border: "1px solid var(--border)",
                 borderRadius: "28px",
-                background: "#FFFDFC",
+                background: "var(--surface)",
                 padding: "20px",
                 display: "flex",
                 flexDirection: "column",
@@ -302,7 +302,7 @@ export default function OnboardingProfilePage() {
                     height: "96px",
                     borderRadius: "50%",
                     objectFit: "cover",
-                    border: "4px solid #F7EAE4",
+                    border: "4px solid var(--surface-2)",
                   }}
                 />
               ) : (
@@ -311,8 +311,8 @@ export default function OnboardingProfilePage() {
                     width: "96px",
                     height: "96px",
                     borderRadius: "50%",
-                    background: "#F6DFE7",
-                    color: "#A64D71",
+                    background: "var(--accent-soft)",
+                    color: "var(--accent-ink)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -324,10 +324,10 @@ export default function OnboardingProfilePage() {
                 </div>
               )}
               <div style={{ textAlign: "center" }}>
-                <p style={{ color: "#2F241F", fontSize: "15px", fontWeight: 700 }}>
+                <p style={{ color: "var(--text-primary)", fontSize: "15px", fontWeight: 700 }}>
                   {avatarPreviewUrl ? "Change profile photo" : "Upload profile photo"}
                 </p>
-                <p style={{ marginTop: "4px", color: "#8B766A", fontSize: "13px" }}>
+                <p style={{ marginTop: "4px", color: "var(--text-muted)", fontSize: "13px" }}>
                   Tap to choose an image
                 </p>
                 {uploadingAvatar ? (
@@ -335,15 +335,15 @@ export default function OnboardingProfilePage() {
                     {avatarStatus}
                   </p>
                 ) : avatarStatus ? (
-                  <p style={{ marginTop: "8px", color: "#2F9E73", fontSize: "12px", fontWeight: 600 }}>
+                  <p style={{ marginTop: "8px", color: "var(--sage)", fontSize: "12px", fontWeight: 600 }}>
                     {avatarStatus}
                   </p>
                 ) : null}
                 {avatarError ? (
-                  <p style={{ marginTop: "8px", color: "#C05663", fontSize: "12px" }}>{avatarError}</p>
+                  <p style={{ marginTop: "8px", color: "var(--danger)", fontSize: "12px" }}>{avatarError}</p>
                 ) : null}
                 {!avatarUrl && !uploadingAvatar && !avatarError ? (
-                  <p style={{ marginTop: "8px", color: "#C05663", fontSize: "12px" }}>
+                  <p style={{ marginTop: "8px", color: "var(--danger)", fontSize: "12px" }}>
                     Profile photo is required
                   </p>
                 ) : null}
@@ -442,7 +442,7 @@ export default function OnboardingProfilePage() {
               rightNote={
                 <span
                   style={{
-                    color: bioLength > BIO_MAX_LENGTH - 15 ? "#C98934" : "#9A867B",
+                    color: bioLength > BIO_MAX_LENGTH - 15 ? "var(--warning)" : "var(--text-faint)",
                     fontSize: "12px",
                   }}
                 >
@@ -471,9 +471,9 @@ export default function OnboardingProfilePage() {
               <div
                 style={{
                   borderRadius: "20px",
-                  background: "#FDE8EC",
-                  border: "1px solid #F4B8C7",
-                  color: "#A64D71",
+                  background: "var(--accent-soft)",
+                  border: "1px solid var(--accent-line)",
+                  color: "var(--accent-ink)",
                   padding: "14px 16px",
                   fontSize: "13px",
                   lineHeight: 1.5,
@@ -491,8 +491,8 @@ export default function OnboardingProfilePage() {
                 minHeight: "56px",
                 borderRadius: "999px",
                 border: "none",
-                background: !isFormValid || submitting || uploadingAvatar ? "#F0D7DF" : CTA_PINK,
-                color: "#FFF7FB",
+                background: !isFormValid || submitting || uploadingAvatar ? "var(--accent-disabled)" : CTA_PINK,
+                color: "var(--on-accent)",
                 fontSize: "16px",
                 fontWeight: 700,
                 fontFamily: "var(--font-heading)",
@@ -527,7 +527,7 @@ function FieldShell({
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
         <span
           style={{
-            color: "#6A564D",
+            color: "var(--text-muted)",
             fontSize: "12px",
             fontWeight: 700,
             letterSpacing: "0.08em",
@@ -539,7 +539,7 @@ function FieldShell({
         {rightNote}
       </div>
       {children}
-      {hint ? <span style={{ color: "#C05663", fontSize: "12px" }}>{hint}</span> : null}
+      {hint ? <span style={{ color: "var(--danger)", fontSize: "12px" }}>{hint}</span> : null}
     </label>
   );
 }
@@ -549,9 +549,9 @@ const inputStyle: CSSProperties = {
   minHeight: "56px",
   padding: "16px 18px",
   borderRadius: "999px",
-  border: "1px solid #E6D7CC",
-  background: "#FFFDFC",
-  color: "#2F241F",
+  border: "1px solid var(--border)",
+  background: "var(--surface)",
+  color: "var(--text-primary)",
   fontSize: "15px",
   fontFamily: "var(--font-body)",
   outline: "none",

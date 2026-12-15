@@ -31,7 +31,7 @@ export default function TabNavigation({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap border-b border-gray-200">
+      <div className="mb-6 flex gap-1 rounded-full border border-line bg-surface2 p-1">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const showBadge =
@@ -45,16 +45,16 @@ export default function TabNavigation({
               type="button"
               onClick={() => handleTabChange(tab.id)}
               aria-pressed={isActive}
-              className={`flex items-center px-4 py-3 text-sm font-medium transition-colors sm:px-6 sm:text-base ${
+              className={`flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 py-2.5 text-[13px] font-semibold transition-colors ${
                 isActive
-                  ? "border-b-2 border-teal-600 text-teal-600"
-                  : "text-gray-600 hover:text-gray-900"
+                  ? "bg-ink text-onink shadow-sm"
+                  : "text-muted hover:text-primary"
               }`}
               data-last-selected={lastSelectedTab === tab.id ? "true" : "false"}
             >
               <span>{tab.label}</span>
               {showBadge ? (
-                <span className="ml-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
+                <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-onaccent">
                   {requestCount}
                 </span>
               ) : null}

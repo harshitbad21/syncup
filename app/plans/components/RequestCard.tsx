@@ -108,13 +108,13 @@ export default function RequestCard({
 
   return (
     <article
-      className={`rounded-xl border p-5 shadow-sm transition-shadow ${
+      className={`rounded-3xl border p-5 shadow-card transition-shadow ${
         isFinished
-          ? "border-gray-200 bg-gray-50 opacity-75"
-          : "border-gray-100 bg-white hover:shadow-md"
+          ? "border-line bg-surface2 opacity-75"
+          : "border-line bg-surface hover:shadow-pop"
       }`}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="flex items-start gap-4">
         <div className="flex-shrink-0">
           {request.requester.avatar_url ? (
             <Image
@@ -126,8 +126,8 @@ export default function RequestCard({
             />
           ) : (
             <div
-              className={`flex h-14 w-14 items-center justify-center rounded-full text-base font-semibold text-white ${
-                isFinished ? "bg-gray-400" : "bg-blue-500"
+              className={`flex h-14 w-14 items-center justify-center rounded-full text-base font-semibold text-onaccent ${
+                isFinished ? "bg-faint" : "bg-accent"
               }`}
             >
               {initials}
@@ -136,43 +136,43 @@ export default function RequestCard({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className={isFinished ? "font-semibold text-gray-700" : "font-semibold text-gray-900"}>
+          <p className={isFinished ? "font-semibold text-muted" : "font-semibold text-primary"}>
             {request.requester.name ?? "Unknown user"}
           </p>
-          <p className={isFinished ? "mt-1 text-sm text-gray-500" : "mt-1 text-sm text-gray-600"}>
+          <p className={"mt-1 text-sm text-muted"}>
             wants to join: {request.activity.title}
           </p>
 
           {isFinished ? (
-            <p className="mt-1 text-xs font-medium text-gray-500">
+            <p className="mt-1 text-xs font-medium text-muted">
               This activity has finished and this request is now read-only.
             </p>
           ) : null}
 
           {!isFinished && request.activity.is_full ? (
-            <p className="mt-1 text-xs font-medium text-amber-600">
+            <p className="mt-1 text-xs font-medium text-warn">
               Activity currently full ({request.activity.approved_requests_count}/
               {request.activity.max_participants}). Accepting will overbook.
             </p>
           ) : null}
 
           {bio ? (
-            <p className={isFinished ? "mt-1 text-sm text-gray-400" : "mt-1 text-sm text-gray-500"}>
+            <p className={"mt-1 text-sm text-muted"}>
               {bio}
             </p>
           ) : null}
 
-          <p className={isFinished ? "mt-2 text-xs text-gray-400" : "mt-2 text-xs text-gray-400"}>
+          <p className={"mt-2 text-xs text-faint"}>
             Requested {formatTimeAgo(request.created_at)}
           </p>
 
           {!isFinished ? (
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-4 flex gap-3">
               <button
                 type="button"
                 onClick={handleApprove}
                 disabled={loadingAction !== null}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 font-semibold text-onink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loadingAction === "approve" ? (
                   <>
@@ -188,7 +188,7 @@ export default function RequestCard({
                 type="button"
                 onClick={handleDecline}
                 disabled={loadingAction !== null}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-200 px-4 py-2.5 font-medium text-gray-700 transition-colors hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-surface2 px-4 py-2.5 font-semibold text-primary transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loadingAction === "decline" ? (
                   <>
